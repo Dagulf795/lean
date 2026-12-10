@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Generate the Lean data (adjacency in link order, covering walk, search order) for plane
+graphs given by rotation systems.
+
+Used to produce `Conjecture30/Seed.lean`-style definitions, `Conjecture30/Census.lean`
+(argument `census`) and `Conjecture30/Cores.lean` (argument `cores`).
+The rotation systems of the census graphs are read from the enumeration data of Dvorak,
+Lidicky and Mohar (`graphs_by_order_21.pkl`, https://lidicky.name/pub/mindeg5/), which is loaded
+with a restricted unpickler that only allows Sage's integer constructor.
+
+Everything emitted here is *untrusted* by the Lean development: Lean re-checks every property
+of every graph from scratch.
+"""
+import pickle
+import sys
+
+
+def _make_integer(s):
+    return int(s, 32)
+
+
+class _Safe(pickle.Unpickler):
+    def find_class(self, module, name):
+        if (module, name) == ("sage.rings.integer", "make_integer"):
+            return _make_integer
+        raise pickle.UnpicklingError(f"blocked global {module}.{name}")
+
+
+def load(path):
+    with open(path, "rb") as f:
+        return _Safe(f).load()
+
+
+def link_order(rot, v, outer):
+    """Rotate the rotation list at v so that consecutive entries are adjacent (a path through
+    the link of v; for an internal vertex any rotation works)."""
+    nb = list(rot[v])
+    adj = lambda a, b: b in rot[a]
+    d = len(nb)
+    bad = [i for i in range(d) if not adj(nb[i], nb[(i + 1) % d])]
+    if not bad:
+        return nb
+    assert len(bad) == 1, (v, nb, bad)
+    i = bad[0]
+    return nb[i + 1:] + nb[:i + 1]
+
+
+def covering_walk(rot, start):
+    """A closed DFS walk visiting every vertex; consecutive entries are adjacent."""
+    seen = {start}
+    walk = [start]
+
+    def dfs(v):
+        for w in rot[v]:
+            if w not in seen:
+                seen.add(w)
+                walk.append(w)
+                dfs(w)
+                walk.append(v)
+
+    dfs(start)
+    assert len(seen) == len(rot)
+    return walk
+
+
+def no_ext(rot, order, asg):
+    """Python mirror of the Lean function `noExt`; returns (result, number of nodes)."""
+    nodes = 0
+
+    def go(i, asg):
+        nonlocal nodes
+        nodes += 1
+        if i == len(order):
+            return False
+        v = order[i]
+        for col in range(4):
+            if any((w in rot[v]) and c == col for (w, c) in asg.items()):
+                continue
+            asg2 = dict(asg)
+            asg2[v] = col
+            if not go(i + 1, asg2):
+                return False
+        return True
+
+    return go(0, dict(asg)), nodes
+
+
+def search_order(rot, outer):
+    """A vertex order along which no bichromatic precolouring of the outer cycle extends,
+    or None if the graph is not bichromatic-forbidding."""
+    pre = {outer[0]: 0, outer[1]: 1, outer[2]: 0, outer[3]: 1}
+    order = []
+    placed = set(outer)
+    rest = [v for v in rot if v not in placed]
+    # greedy: most already-placed neighbours first (ties: higher degree)
+    while rest:
+        v = max(rest, key=lambda x: (sum(1 for w in rot[x] if w in placed), len(rot[x]), -x))
+        order.append(v)
+        placed.add(v)
+        rest.remove(v)
+    ok, _ = no_ext(rot, order, pre)
+    if not ok:
+        return None
+    # shortest prefix that still certifies
+    lo = 0
+    for k in range(len(order) + 1):
+        if no_ext(rot, order[:k], pre)[0]:
+            lo = k
+            break
+    return order[:lo]
+
+
+def fmt(xs):
+    return "[" + ", ".join(str(x) for x in xs) + "]"
+
+
+def lean_graph(name, rot, outer, doc):
+    n = len(rot)
+    assert sorted(rot) == list(range(n))
+    nbrs = [link_order(rot, v, outer) for v in range(n)]
+    walk = covering_walk(rot, outer[0])
+    order = search_order(rot, outer)
+    assert order is not None, "graph is not bichromatic-forbidding"
+    out = []
+    out.append(f"/-- {doc} Neighbours of each vertex, listed along a path through its link. -/")
+    out.append(f"def {name}.nbrs : List (List (Fin {n})) :=")
+    out.append("  [" + ",\n   ".join(fmt(l) for l in nbrs) + "]")
+    out.append("")
+    out.append(f"/-- A walk through all vertices of `{name}`. -/")
+    out.append(f"def {name}.walk : List (Fin {n}) :=\n  {fmt(walk)}")
+    out.append("")
+    out.append(f"/-- A vertex order along which no bichromatic precolouring of `{name}` extends. -/")
+    out.append(f"def {name}.order : List (Fin {n}) :=\n  {fmt(order)}")
+    out.append("")
+    return "\n".join(out), dict(nbrs=nbrs, walk=walk, order=order)
+
+
+CENSUS = {
+    19: [5711],
+    20: [10674, 10679, 18424, 18468, 18991, 19032, 19044, 19045, 19054],
+    21: [65976, 66028, 66080, 66754, 66764, 66765, 66777, 68157, 68203, 68248, 70063, 70255,
+         73386, 73387, 73426, 73547, 73572, 74235, 74242, 74264, 74276, 74285, 74324, 74332,
+         74333, 74336, 74337, 74573, 78373],
+}
+
+CENSUS_HEADER = """import Conjecture30.Seed
+
+/-!
+# The 39 counterexamples on at most 21 vertices
+
+This file is generated by `scripts/gen_lean_data.py` from the enumeration data of Dvořák, Lidický
+and Mohar.  For each of the 39 graphs listed in Appendix D of the paper (one on 19 vertices, nine
+on 20 vertices, twenty-nine on 21 vertices; `g_n_i` is the graph with index `i` among the
+4-candidates on `n` vertices) Lean checks from scratch that it is a 4-candidate, that it is
+bichromatic-forbidding, and that it cannot be obtained from the diamond by Operations A, B, C.
+
+What is *not* formalised is the completeness of the enumeration, i.e. that these 39 graphs
+together with the diamond and the four generated graphs are all bichromatic-forbidding
+4-candidates on at most 21 vertices.
+-/
+
+namespace Conjecture30.Census
+
+open MarkedGraph
+
+"""
+
+
+def census_file(data):
+    out = [CENSUS_HEADER]
+    names = []
+    for n in sorted(CENSUS):
+        for idx in CENSUS[n]:
+            rot = {int(k): [int(x) for x in v] for k, v in data[n][idx].items()}
+            name = f"g_{n}_{idx}"
+            names.append(name)
+            txt, info = lean_graph(name, rot, [0, 1, 2, 3],
+                                   f"The 4-candidate with index {idx} among those on {n} vertices.")
+            degs = [len(rot[i]) for i in range(4)]
+            assert sorted(degs) == [4, 4, 4, 5], degs
+            five = degs.index(5)
+            out.append(txt)
+            out.append(f"""/-- The 4-candidate with index {idx} among those on {n} vertices. -/
+@[reducible] def {name} : MarkedGraph :=
+  ofNbrs {n} {name}.nbrs ![0, 1, 2, 3] (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
+
+theorem {name}_spec :
+    {name}.IsCandidate ∧ {name}.BichromaticForbidding ∧ ¬ Generated {name} :=
+  ⟨{name}.isCandidate_of_certificate {name}.walk (fun v => {name}.nbrs.getD v.val [])
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel),
+    {name}.bichromaticForbidding_of_noExt {name}.order (by decide +kernel),
+    not_generated_of_signature ⟨{five}, by decide +kernel, by decide +kernel⟩⟩
+""")
+    out.append("/-- The 39 counterexamples to Conjecture 30 on at most 21 vertices. -/")
+    out.append("def counterexamples : List MarkedGraph :=\n  [" +
+               ",\n   ".join(", ".join(names[i:i + 6]) for i in range(0, len(names), 6)) + "]\n")
+    out.append("theorem counterexamples_length : counterexamples.length = 39 := rfl\n")
+    out.append("""/-- **Theorem 1, counterexample part.**  Each of the 39 graphs is a bichromatic-forbidding
+4-candidate that cannot be obtained from the diamond by Operations A, B, C. -/
+theorem counterexamples_spec :
+    ∀ C ∈ counterexamples, C.IsCandidate ∧ C.BichromaticForbidding ∧ ¬ Generated C :=""")
+    body = "fun _ h => nomatch h"
+    for name in reversed(names):
+        body = f"List.forall_mem_cons.mpr ⟨{name}_spec,\n  {body}⟩"
+    out.append("  " + body + "\n")
+    out.append("end Conjecture30.Census\n")
+    return "\n".join(out)
+
+
+CORES_HEADER = """import Conjecture30.Census
+import Conjecture30.Structure
+
+/-!
+# The pentagonal cores of the 39 counterexamples
+
+This file is generated by `scripts/gen_lean_data.py`.  For each of the 39 counterexamples
+`g_n_i` of `Census.lean`, the graph `k_n_i` is obtained by deleting the four vertices of the outer
+cycle, with the five neighbours of the outer cycle as marked 5-cycle.  Lean checks from scratch
+that `k_n_i` is a 5-candidate whose marked cycle has no chord, that it admits no 4-colouring that
+is paired on the marked cycle, and that gluing the annulus onto it gives back `g_n_i`.  Together
+with `generated_not_iso_opD` this is Theorem 3 of the paper.
+-/
+
+open Sum
+
+namespace Conjecture30.Census
+
+open MarkedGraph
+
+"""
+
+
+def core_of(rot):
+    """The core of a counterexample with outer cycle 0 1 2 3: returns (rotation system of the
+    core on the vertices 0..n-5, its 5-cycle v1..v5, and r such that the annulus vertex u_j is
+    the outer vertex r + j - 1 mod 4)."""
+    n = len(rot)
+    degs = [len(rot[i]) for i in range(4)]
+    assert sorted(degs) == [4, 4, 4, 5]
+    r = (degs.index(5) - 1) % 4
+    u1, u2, u3, u4 = [(r + j) % 4 for j in range(4)]
+    inner = {u: {w for w in rot[u] if w >= 4} for u in range(4)}
+
+    def common(a, b):
+        c = inner[a] & inner[b]
+        assert len(c) == 1, (a, b, c)
+        return next(iter(c))
+
+    v4, v2, v5, v1 = common(u2, u1), common(u2, u3), common(u1, u4), common(u3, u4)
+    (v3,) = inner[u2] - {v2, v4}
+    v = [v1, v2, v3, v4, v5]
+    assert len(set(v)) == 5
+    assert inner[u1] == {v4, v5} and inner[u2] == {v2, v3, v4}
+    assert inner[u3] == {v1, v2} and inner[u4] == {v1, v5}
+    core = {x - 4: [w - 4 for w in rot[x] if w >= 4] for x in range(4, n)}
+    cyc = [x - 4 for x in v]
+    assert all(cyc[(i + 1) % 5] in core[cyc[i]] for i in range(5))
+    return core, cyc, r
+
+
+def paired_order(core, cyc):
+    """A vertex order of the core along which no paired precolouring of its 5-cycle extends."""
+    pre = {cyc[0]: 0, cyc[1]: 1, cyc[2]: 2, cyc[3]: 0, cyc[4]: 1}
+    order = []
+    placed = set(cyc)
+    rest = [x for x in core if x not in placed]
+    while rest:
+        x = max(rest, key=lambda y: (sum(1 for w in core[y] if w in placed), len(core[y]), -y))
+        order.append(x)
+        placed.add(x)
+        rest.remove(x)
+    assert no_ext(core, order, pre)[0], "core is not paired-forbidding"
+    for k in range(len(order) + 1):
+        if no_ext(core, order[:k], pre)[0]:
+            return order[:k]
+
+
+def cores_file(data):
+    out = [CORES_HEADER]
+    names = []
+    for n in sorted(CENSUS):
+        for idx in CENSUS[n]:
+            rot = {int(k): [int(x) for x in v] for k, v in data[n][idx].items()}
+            core, cyc, r = core_of(rot)
+            m = n - 4
+            name, g = f"k_{n}_{idx}", f"g_{n}_{idx}"
+            names.append(name)
+            nbrs = [link_order(core, x, cyc) for x in range(m)]
+            walk = covering_walk(core, cyc[0])
+            order = paired_order(core, cyc)
+            out.append(f"""/-- Neighbours of each vertex of the core of `{g}`, listed along a path through its link;
+vertex `x` of `{g}` is vertex `x - 4` of the core. -/
+def {name}.nbrs : List (List (Fin {m})) :=
+  [{(",%s   " % chr(10)).join(fmt(l) for l in nbrs)}]
+
+/-- A walk through all vertices of `{name}`. -/
+def {name}.walk : List (Fin {m}) :=
+  {fmt(walk)}
+
+/-- A vertex order along which no paired precolouring of `{name}` extends. -/
+def {name}.order : List (Fin {m}) :=
+  {fmt(order)}
+
+/-- The core of `{g}`: delete the outer cycle; the marked 5-cycle is `v₁v₂v₃v₄v₅`. -/
+@[reducible] def {name} : MarkedGraph5 :=
+  MarkedGraph5.ofNbrs {m} {name}.nbrs !{fmt(cyc)} (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
+
+theorem {name}_spec :
+    {name}.IsCandidate ∧ {name}.OuterInduced ∧ {name}.PairedForbidding ∧
+      (opD {name} ≃m {g}) :=
+  ⟨{name}.isCandidate_of_certificate {name}.walk (fun v => {name}.nbrs.getD v.val [])
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel),
+    by decide +kernel,
+    {name}.pairedForbidding_of_noExt {name}.order (by decide +kernel),
+    ⟨{{ toFun := glueMap (m := {m}) rfl {r}
+       invFun := glueInv rfl {r}
+       left_inv := (by decide +kernel : ∀ x, glueInv (m := {m}) (n := {n}) rfl {r} (glueMap rfl {r} x) = x)
+       right_inv := (by decide +kernel : ∀ y, glueMap (m := {m}) (n := {n}) rfl {r} (glueInv rfl {r} y) = y)
+       map_rel_iff' := fun {{a b}} =>
+        (by decide +kernel : ∀ a b : Fin {m} ⊕ NewD,
+          {g}.G.Adj (glueMap rfl {r} a) (glueMap rfl {r} b) ↔ (opD {name}).G.Adj a b) a b }},
+      false, {r}, by decide +kernel⟩⟩
+""")
+    out.append("""/-- **Theorem 3.**  Each of the 39 counterexamples is the annulus glued onto a 5-candidate
+that has an induced outer cycle and admits no paired colouring. -/
+theorem structure_theorem :
+    ∀ C ∈ counterexamples, ∃ F : MarkedGraph5,
+      F.IsCandidate ∧ F.OuterInduced ∧ F.PairedForbidding ∧ (opD F ≃m C) :=""")
+    body = "fun _ h => nomatch h"
+    for name in reversed(names):
+        body = f"List.forall_mem_cons.mpr ⟨⟨_, {name}_spec⟩,\n  {body}⟩"
+    out.append("  " + body + "\n")
+    out.append("end Conjecture30.Census\n")
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    data = load(sys.argv[1])
+    if sys.argv[2] == "census":
+        sys.stdout.write(census_file(data))
+    elif sys.argv[2] == "cores":
+        sys.stdout.write(cores_file(data))
+    else:
+        n, idx = int(sys.argv[2]), int(sys.argv[3])
+        rot = {int(k): [int(x) for x in v] for k, v in data[n][idx].items()}
+        txt, _ = lean_graph(sys.argv[4] if len(sys.argv) > 4 else f"G{n}_{idx}", rot,
+                            [0, 1, 2, 3],
+                            f"The 4-candidate with index {idx} among those on {n} vertices.")
+        print(txt)

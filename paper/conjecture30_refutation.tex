@@ -1,0 +1,1578 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{alltt}
+\usepackage{tikz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\hypersetup{
+  pdftitle={An infinite family of counterexamples to a conjecture of Dvorak, Lidicky and Mohar on bichromatic-forbidding 4-candidates},
+  pdfauthor={Felix Stocker, Claude},
+  pdfsubject={Counterexamples to Conjecture 30 of arXiv:2504.08327}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{problem}[theorem]{Problem}
+
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\DLM}{\cite{DLM}}
+\newcommand{\lean}{\path}
+
+\definecolor{colorA}{HTML}{2F6BFF}
+\definecolor{colorB}{HTML}{F08A24}
+\definecolor{colorC}{HTML}{18A999}
+\definecolor{colorD}{HTML}{8B5CF6}
+\definecolor{edgegray}{HTML}{667085}
+\definecolor{badred}{HTML}{D64545}
+
+\tikzset{
+  colorvertex/.style={circle,draw=black!65,line width=.6pt,minimum size=7.5mm,
+    inner sep=0pt,font=\small\bfseries,text=white},
+  boundaryedge/.style={draw=black!80,line width=1.05pt},
+  gadgetedge/.style={draw=edgegray,line width=.75pt}
+}
+
+\title{An infinite family of counterexamples to a conjecture of
+Dvo\v{r}\'ak, Lidick\'y and Mohar on bichromatic-forbidding 4-candidates}
+\author{Felix Stocker \and Claude\thanks{Claude Fable~5.2 (Anthropic), used
+for the review and revision of this note and for the Lean formalisation.}}
+\date{July 26, 2026\thanks{The original version of this note was prepared
+with the assistance of GPT-5.6 (OpenAI).}\\[3pt]{\normalsize revised December
+10, 2026}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Dvo\v{r}\'ak, Lidick\'y and Mohar [arXiv:2504.08327] conjectured (their
+Conjecture~30) that every bichromatic-forbidding 4-candidate can be obtained
+from the diamond by a sequence of three explicit operations (their Lemmas 27,
+28 and 29).  We show that the conjecture is false, and false comprehensively.
+Among the 43 bichromatic-forbidding 4-candidates on $12\le n\le 21$ vertices
+in the authors' own published enumeration, the three operations generate
+exactly~4; the remaining 39 graphs are counterexamples, the smallest having 19
+vertices.  All 39 share a common structure: each is obtained by gluing one
+fixed triangulated annulus $\cA$, whose outer boundary is a 4-cycle and inner
+boundary a 5-cycle, onto a 5-candidate that forbids a specific three-color
+``paired'' pattern on its boundary (a \emph{core}).  The annulus converts the
+bichromatic precoloring problem on the 4-cycle into the paired precoloring
+problem on the 5-cycle, and a two-step forcing argument kills the paired
+pattern in the minimal core.  Conversely, gluing $\cA$ onto any core gives a
+counterexample, and at every order the bichromatic-forbidding 4-candidates
+whose outer vertices have degrees $4,4,4,5$ are exactly the graphs obtained
+in this way.  Iterating the operation of Lemma~28 on the 19-vertex seed then
+produces a bichromatic-forbidding 4-candidate on $19+4k$ vertices for every
+$k\ge 0$, none obtainable from the diamond, so Conjecture~30 fails in
+infinitely many orders.  In fact the generated family is extremely thin: the
+operation of Lemma~29 can only ever be applied directly after that of
+Lemma~27, so the family has exactly eleven members with between 5 and 28
+vertices, and by the authors' own counts all but 11 of the $475\,380$
+bichromatic-forbidding 4-candidates on 16 to 28 vertices are counterexamples.
+None of these conclusions depends on whether the intermediate graphs of a
+generating sequence are required to be 4-candidates.  We discuss how the
+annulus transfer identifies an operation missing from the conjecture.  The
+refutation, including the infinite family and this characterization, is
+formally verified in Lean~4.
+\end{abstract}
+
+\section{Introduction}
+
+Throughout, we use the terminology of Dvo\v{r}\'ak, Lidick\'y and
+Mohar~\DLM, which we briefly recall.  A \emph{canvas} is a plane graph whose
+outer face is bounded by a cycle of length at least four and all of whose
+other faces have length three.  A \emph{candidate} is a canvas in which every
+triangle bounds a face and every internal vertex has degree at least five; an
+\emph{$\ell$-candidate} is a candidate whose outer face has length~$\ell$.  A
+4-coloring $\varphi$ of the 4-cycle $K=x_1x_2x_3x_4$ bounding the outer face
+of a 4-candidate is \emph{bichromatic} if $\varphi(x_1)=\varphi(x_3)$ and
+$\varphi(x_2)=\varphi(x_4)$, and a plane graph with outer face bounded by $K$
+is \emph{bichromatic-forbidding} if it admits no 4-coloring whose restriction
+to $K$ is bichromatic.  The \emph{diamond} is the 4-candidate consisting of
+the outer 4-cycle together with a single chord; it is trivially
+bichromatic-forbidding, and it is the unique 4-candidate whose outer cycle is
+not induced (a chord of the outer 4-cycle creates two triangles that must
+bound faces, leaving no room for further vertices).
+
+In~\DLM, the authors enumerate all 4-candidates on at most 28 vertices and
+report (their Table~1) that the numbers of bichromatic-forbidding
+4-candidates on $n=4,16,19,20,21,22,\ldots$ vertices are
+$1,1,3,10,29,122,\ldots$, with none on the remaining orders up to~21.  They
+then describe three constructions that transform a plane graph $H$ with outer
+cycle $Q=v_1v_2v_3v_4$ into a larger plane graph $G$, and prove that each
+preserves the bichromatic-forbidding property in both directions ($G$ is
+bichromatic-forbidding if and only if $H$ is).  All indices are read modulo four.
+
+\begin{itemize}
+\item \textbf{Operation A} (their Lemma 27).  Here $H$ may be any plane graph
+  with outer face bounded by~$Q$.  Add an 8-cycle $x_1y_1x_2y_2x_3y_3x_4y_4$
+  in the outer face together with the edges $v_ix_{i-1}$, $v_iy_{i-1}$,
+  $v_ix_i$, and then a new outer 4-cycle $u_1u_2u_3u_4$ together with the
+  edges $u_iy_{i-1}$, $u_ix_i$, $u_iy_i$.  The operation adds \textbf{12}
+  vertices, and each new external vertex $u_i$ has degree \textbf{5} in~$G$.
+  If $H$ is a 4-candidate, then so is~$G$.
+
+\item \textbf{Operation B} (their Lemma 28).  Here $H$ is a 4-candidate and
+  $Q$ is induced.  Add a new outer 4-cycle $u_1u_2u_3u_4$ with the edges
+  $u_iv_i$ and $u_iv_{i+1}$.  The operation adds \textbf{4} vertices, each
+  new external vertex has degree \textbf{4} in~$G$, and $G$ is a 4-candidate.
+
+\item \textbf{Operation C} (their Lemma 29).  Here $H$ is a 4-candidate, $Q$
+  is induced, and $v_1v_2u_1$ is the triangular face on the edge $v_1v_2$.
+  Delete the edge $v_1v_2$, add three new vertices $u_2,u_3,u_4$, let
+  $u_1u_2u_3u_4$ be the new outer cycle, and add the edges $u_iv_i$,
+  $u_iv_{i+1}$ for $i\in\{2,3,4\}$.  The operation adds \textbf{3} vertices;
+  the external vertices $u_2,u_3,u_4$ have degree \textbf{4} in~$G$, while
+  $u_1$ has degree $\deg_H u_1+2\ge\textbf{7}$, since $u_1$ is internal in
+  $H$ (as $Q$ is induced) and internal vertices of a candidate have degree at
+  least five.  The graph $G$ is a canvas, and it is a 4-candidate if and only
+  if $\deg_H v_1\ge 5$ and $\deg_H v_2\ge 5$: the ``if'' part is in
+  Lemma~29, and the ``only if'' part holds because $v_1$ and $v_2$ are
+  internal vertices of $G$ with $\deg_G v_j=\deg_H v_j$ (each loses the edge
+  $v_1v_2$ and gains one new neighbor).
+\end{itemize}
+
+The authors state:
+
+\begin{quote}
+\textbf{Conjecture 30} (\DLM)\textbf{.} \emph{Every bichromatic-forbidding
+$4$-candidate can be obtained from the diamond by a sequence of the
+operations described in Lemmas $27$, $28$, and $29$.}
+\end{quote}
+
+To make this precise, call $H\to G$ a \emph{step} if $H$ and $G$ are
+4-candidates and $G$ is obtained from $H$ by Operation A, B or C, for some
+labelling $v_1v_2v_3v_4$ of the outer cycle of~$H$.  Thus Operations B and C
+are applied only when $Q$ is induced, and Operation C only when
+$\deg_Hv_1,\deg_Hv_2\ge5$.  A \emph{generating sequence} for $G$ is a
+sequence of steps $H_0\to H_1\to\cdots\to H_m=G$ in which $H_0$ is the
+diamond, and $\cG$ denotes the set of 4-candidates that have a generating
+sequence.  Conjecture~30 asserts that $\cG$ contains every
+bichromatic-forbidding 4-candidate.  Our main results are the following.
+
+\begin{theorem}[Census]\label{thm:census}
+The set $\cG$ contains exactly five graphs on at most $21$ vertices: the
+diamond $(n=4)$; the graph $G_{16}=A(\mathrm{diamond})$ $(n=16)$; the two
+nonisomorphic graphs $C(G_{16})$ $(n=19)$; and the graph $B(G_{16})$
+$(n=20)$; all five are bichromatic-forbidding.  The enumeration of~\DLM{}
+contains $39$ further bichromatic-forbidding $4$-candidates on at most $21$
+vertices---one on $19$ vertices, nine on $20$ vertices, and $29$ on $21$
+vertices---and each of them is a counterexample to Conjecture~$30$.  Granted
+that this enumeration is complete, these are all the counterexamples on at
+most $21$ vertices; in particular, the smallest counterexample $M$ has $19$
+vertices and is the only one of this order, and every
+bichromatic-forbidding $4$-candidate on $21$ vertices is a counterexample.
+\end{theorem}
+
+\begin{theorem}[Infinite family]\label{thm:family}
+For every integer $k\ge 0$ there exists a bichromatic-forbidding
+$4$-candidate $G_k$ on $19+4k$ vertices that cannot be obtained from the
+diamond by Operations A, B, C.  Consequently, Conjecture~$30$ fails in
+infinitely many orders.
+\end{theorem}
+
+The counterexamples of Theorem~\ref{thm:census} all have the same anatomy.
+Let $\cA$ be the triangulated annulus of Section~\ref{sec:annulus}
+(Figure~\ref{fig:annulus}), whose outer boundary is a 4-cycle $u_1u_2u_3u_4$
+and whose inner boundary is a 5-cycle $v_1v_2v_3v_4v_5$.  Call a 4-coloring
+$\varphi$ of a 5-cycle $v_1\ldots v_5$ \emph{paired} if
+$\varphi(v_1)=\varphi(v_4)$ and $\varphi(v_2)=\varphi(v_5)$, and call a
+5-candidate $F$, with a labelling $v_1\ldots v_5$ of its outer cycle, a
+\emph{core} if the outer cycle is induced, $\deg_F v_3\ge 4$, and no proper
+4-coloring of $F$ is paired on the outer cycle.
+
+\begin{theorem}[Structure]\label{thm:structure}
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+\item Gluing $\cA$ onto a core gives a bichromatic-forbidding $4$-candidate
+  whose outer vertices have degrees $4,4,4,5$, and every
+  bichromatic-forbidding $4$-candidate with these outer degrees is a
+  counterexample to Conjecture~$30$.
+\item Conversely, every bichromatic-forbidding $4$-candidate with outer
+  degrees $4,4,4,5$ arises in this way: the graph that remains when its
+  outer cycle is deleted is a core, and the $4$-candidate is $\cA$ glued
+  onto it.
+\item Each of the $39$ counterexamples of Theorem~\ref{thm:census} has outer
+  degrees $4,4,4,5$, and so is $\cA$ glued onto a core; none of the four
+  nontrivial members of\/ $\cG$ on at most $21$ vertices has this form.
+\end{enumerate}
+\end{theorem}
+
+Parts (i) and (ii) hold at every order and do not depend on the enumeration:
+the degrees $4,4,4,5$ of the outer vertices are the fingerprint of the
+annulus.  Together with Theorem~\ref{thm:census} they show that on at most 21
+vertices, granted the completeness of the enumeration, the counterexamples to
+Conjecture~30 are exactly the graphs obtained by gluing $\cA$ onto a core.
+This is no longer so for larger orders: the graph $G_1$ of
+Theorem~\ref{thm:family}, on 23 vertices, has all four outer degrees equal to
+four (see Problem~\ref{prob:D}).
+
+\begin{theorem}[The generated family is thin]\label{thm:thin}
+Apart from the diamond, $\cG$ has exactly eleven members with at most $28$
+vertices: one on each of $16$, $20$ and $24$ vertices, and two on each of
+$19$, $23$, $27$ and $28$ vertices.  Consequently, taking the counts in
+Table~$1$ of~\DLM{} for granted, exactly $475\,369$ of the $475\,380$
+bichromatic-forbidding $4$-candidates on $16\le n\le 28$ vertices are
+counterexamples to Conjecture~$30$ (see Table~\ref{tab:thin}).  In
+particular, every bichromatic-forbidding $4$-candidate on $21$, $22$, $25$ or
+$26$ vertices---$32\,697$ graphs in all---is a counterexample, simply
+because $\cG$ has no member of these orders.
+\end{theorem}
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{@{}rrlr@{}}
+\toprule
+$n$ & bichromatic-forbidding \DLM & members of $\cG$ & counterexamples\\
+\midrule
+16 & 1 & 1\quad($A$) & 0\\
+17 & 0 & 0 & 0\\
+18 & 0 & 0 & 0\\
+19 & 3 & 2\quad($AC$) & 1\\
+20 & 10 & 1\quad($AB$) & 9\\
+21 & 29 & 0 & 29\\
+22 & 122 & 0 & 122\\
+23 & 490 & 2\quad($ACB$) & 488\\
+24 & 1\,851 & 1\quad($AB^2$) & 1\,850\\
+25 & 6\,915 & 0 & 6\,915\\
+26 & 25\,631 & 0 & 25\,631\\
+27 & 94\,323 & 2\quad($ACB^2$) & 94\,321\\
+28 & 346\,005 & 2\quad($AB^3$, $A^2$) & 346\,003\\
+\midrule
+total & 475\,380 & 11 & 475\,369\\
+\bottomrule
+\end{tabular}
+\caption{Bichromatic-forbidding 4-candidates on 16 to 28 vertices: the counts
+of Table~1 of~\DLM{} (for $n\le 21$ they agree with our recomputation on
+the published lists of graphs; see Section~\ref{sec:census}), the members of
+$\cG$ with their generating words, and the resulting numbers of
+counterexamples to Conjecture~30.}
+\label{tab:thin}
+\end{table}
+
+Conjecture~30 leaves some latitude as to which graphs may occur in the middle
+of ``a sequence of the operations'', because the three lemmas of~\DLM{} have
+different hypotheses.  We show in Section~\ref{sec:readings} that this
+latitude is immaterial: even if the three constructions are applied to
+arbitrary canvases, the 4-candidates obtained from the diamond are exactly
+the members of~$\cG$ (Proposition~\ref{prop:readings}).  Hence
+Theorems~\ref{thm:census}--\ref{thm:thin} hold for each of the three readings
+(R1)--(R3) of the conjecture described there.
+
+The proofs combine two elementary obstructions (Section~\ref{sec:obstructions}),
+a finite computation against the authors' published enumeration data
+(Section~\ref{sec:census}), and an exact color-transfer property of the
+annulus $\cA$ (Section~\ref{sec:annulus}) that both explains the
+counterexamples and identifies an operation missing from Conjecture~30
+(Section~\ref{sec:discussion}).  All computations are independent of the
+authors' own coloring tests and are reproduced by the ancillary script
+\texttt{verify\_conjecture30.py} (Appendix~\ref{app:script}); the properties
+of the minimal counterexample admit proofs verifiable by hand
+(Sections~\ref{sec:M} and~\ref{sec:annulus}).  Section~\ref{sec:lean}
+describes a formalisation in Lean~4 of Theorems~\ref{thm:family}
+and~\ref{thm:structure}, of the obstructions, of the annulus transfer and
+the gluing lemma, and of the fact that each of the 39 graphs of
+Theorem~\ref{thm:census} is a counterexample.
+
+\section{Two obstructions}\label{sec:obstructions}
+
+The first obstruction is already recorded in~\DLM: in the remark between
+their Lemmas~28 and~29 the authors note that Lemma~27 produces 4-candidates
+with ``all external vertices of degree five'', Lemma~28 ones with ``all
+external vertices of degree four'', and Lemma~29 ones with ``three external
+vertices of degree four and one of degree at least seven''.  We state it in
+the form in which it will be used and include the short proof.
+
+\begin{lemma}[Degree-signature obstruction; \DLM]\label{lem:signature}
+Let $G$ be a $4$-candidate obtained from a $4$-candidate $H$ by a single
+application of Operation A, B, or C, and let $D(G)$ be the multiset of
+degrees in $G$ of the four vertices on the outer cycle of~$G$.  Then
+\[
+D(G)=\begin{cases}
+\{5,5,5,5\} & \text{if the operation is A,}\\
+\{4,4,4,4\} & \text{if the operation is B,}\\
+\{4,4,4,d\},\ d\ge 7 & \text{if the operation is C.}
+\end{cases}
+\]
+Consequently, any $4$-candidate whose external degree multiset avoids all
+three patterns---in particular, any candidate with external degrees
+$\{4,4,4,5\}$ or $\{4,4,4,6\}$---is not the output of any single operation,
+and hence, unless it is the diamond, it does not belong to~$\cG$.
+\end{lemma}
+
+\begin{proof}
+Immediate from the constructions.  In Operation A the new external vertex
+$u_i$ is adjacent exactly to $u_{i-1},u_{i+1},y_{i-1},x_i,y_i$.  In Operation
+B the vertex $u_i$ is adjacent exactly to $u_{i-1},u_{i+1},v_i,v_{i+1}$.  In
+Operation C the vertices $u_2,u_3,u_4$ are as in Operation B, while $u_1$
+retains all its $\deg_H u_1\ge 5$ neighbors from $H$ (only the edge $v_1v_2$,
+not incident with $u_1$, is deleted) and gains $u_2$ and $u_4$.
+\end{proof}
+
+The second obstruction concerns the order in which the operations can follow
+one another.
+
+\begin{lemma}[Order obstruction]\label{lem:orders}
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+\item Every graph in $\cG$ other than the diamond has an induced outer cycle,
+  and every nonempty generating sequence begins with Operation~A.
+\item In a generating sequence, Operation~C is only ever applied to the
+  output of an application of Operation~A.
+\item The set of orders of graphs in $\cG$ is
+  \[
+  \{4\}\ \cup\ \{\,4+12a+4b+3c \;:\; a\ge 1,\ b\ge 0,\ 0\le c\le a\,\}.
+  \]
+\end{enumerate}
+In particular, the orders at most $28$ of graphs in $\cG$ are
+$4,16,19,20,23,24,27,28$, and no graph in $\cG$ has $17$, $18$, $21$, $22$,
+$25$ or $26$ vertices.
+\end{lemma}
+
+\begin{proof}
+(i) The outer cycle of the diamond is not induced, so Operations B and C do
+not apply to it, and the first step of a generating sequence is an
+application of Operation~A.  The output of each operation has an induced
+outer cycle: by the proof of Lemma~\ref{lem:signature}, in the outputs of A
+and B no $u_i$ is adjacent to $u_{i+2}$, and in the output of C the vertices
+$u_2$ and $u_3$ have exactly the neighbors $u_1,u_3,v_2,v_3$ and
+$u_2,u_4,v_3,v_4$, where $u_1\notin\{v_3,v_4\}$ because $u_1$ is internal
+in~$H$.
+
+(ii) Let $H\to G$ be a step by Operation C at the edge $v_1v_2$.  As noted in
+the description of Operation~C, $\deg_Hv_1\ge 5$ and $\deg_Hv_2\ge 5$.  By
+(i), $H$ is not the diamond, so $H$ is itself the output of a step, and
+Lemma~\ref{lem:signature} applies to it.  If that step is B, all external
+vertices of $H$ have degree four; if it is C, three of the four have degree
+four, so any two consecutive external vertices include one of degree four.
+In both cases one of $v_1,v_2$ has degree four, a contradiction.  Hence $H$
+is the output of Operation~A.
+
+(iii) Operations A, B, C add $12$, $4$, $3$ vertices.  By (i) and (ii), the
+word of operation names along a generating sequence starts with A, and every
+C in it is immediately preceded by an A.  If the word contains $a$, $b$, $c$
+letters A, B, C, then $a\ge 1$ and $c\le a$, and the final graph has
+$4+12a+4b+3c$ vertices.  Conversely, for such $a,b,c$ the word
+$(AC)^cA^{a-c}B^b$ is realised by a generating sequence: Operation A applies
+to every 4-candidate; if $H=A(H')$ then the outer cycle of $H$ is induced and
+all its external degrees are five, so Operation C applies to $H$ and yields a
+4-candidate; and Operation B applies to every member of $\cG$ other than the
+diamond, by~(i).
+
+For the last statement, $a=1$ gives the orders $16+4b$ and $19+4b$, and
+$a\ge 2$ gives orders at least~$28$.
+\end{proof}
+
+Lemma~\ref{lem:orders} together with the authors' Table~1 already refutes
+Conjecture~30 without any coloring computation: the orders $21$, $22$, $25$
+and $26$ are unreachable, while Table~1 reports $29$, $122$, $6\,915$ and
+$25\,631$ bichromatic-forbidding candidates on these numbers of vertices.
+(Reassuringly, the unreachable orders 17 and 18 carry none.)  But
+Lemma~\ref{lem:orders} is blind at orders 19 and 20, where the sharper
+Lemma~\ref{lem:signature} reveals that the failure begins earlier and is
+nearly total.
+
+\section{The census}\label{sec:census}
+
+The authors publish their full enumeration at
+\url{https://lidicky.name/pub/mindeg5/}; the file
+\texttt{graphs\_by\_order\_21.pkl} contains, for each $n\le 21$, the list of
+all 4-candidates on $n$ vertices as combinatorial embeddings (rotation
+systems), with the outer face on the vertices $0,1,2,3$.  Our verification
+script confirms that the lengths of these lists agree with Table~1
+of~\DLM{}, that each stored rotation system is a valid sphere embedding of a
+4-candidate, and---by exhaustive precoloring extension, without reference to
+the authors' own signature data---that the stored graphs that are
+bichromatic-forbidding are the diamond and $1,3,10,29$ graphs on
+$n=16,19,20,21$ vertices, pairwise nonisomorphic, again matching Table~1.
+Throughout, graphs are compared up to isomorphism of plane graphs carrying
+outer face to outer face (reflections allowed).  The enumeration uses the
+same convention, identifying mirror images: $130$ of the $186$ stored
+candidates on $12$ to $16$ vertices are chiral, as are $M$ and $32$ of the
+other $38$ counterexamples of Theorem~\ref{thm:census}, and none of these
+graphs is stored together with its mirror image.
+
+What we do \emph{not} re-derive is the completeness of the enumeration, that
+is, that every 4-candidate on at most 21 vertices occurs in the lists.  The
+statements of this note that depend on it are those about \emph{all}
+4-candidates of a given order: that the 39 graphs of
+Theorem~\ref{thm:census} are the only counterexamples on at most 21
+vertices---hence the minimality and uniqueness of $M$
+(Corollary~\ref{cor:M}) and of its core (Section~\ref{sec:annulus})---and
+Theorem~\ref{thm:thin}, which uses the counts of Table~1 up to 28 vertices.
+That the five graphs of Theorem~\ref{thm:census} are the members of $\cG$ on
+at most 21 vertices, that each of the 39 graphs is a counterexample, and
+Theorems~\ref{thm:family} and~\ref{thm:structure} do not depend on it.
+
+Every graph in a generating sequence is a 4-candidate by definition, and it
+is bichromatic-forbidding by the ``if and only if'' statements of
+Lemmas~27--29 of~\DLM, since the diamond is.  By Lemma~\ref{lem:orders}, the
+members of $\cG$ on at most 21 vertices are therefore precisely: the diamond;
+$A(\mathrm{diamond})$ on 16 vertices; the outputs of Operations C and B
+applied to $A(\mathrm{diamond})$ (on 19 and 20 vertices); and nothing
+further.  We computed these outputs explicitly and matched them against the
+enumeration:
+
+\begin{itemize}
+\item $A(\mathrm{diamond})$ is isomorphic to the unique
+  bichromatic-forbidding 4-candidate $G_{16}$ on 16 vertices (enumeration
+  index 12).
+\item The outer cycle of $G_{16}$ is induced with all external degrees five,
+  so Operations B and C apply.  Operation C admits four choices of the edge
+  $v_1v_2$, yielding exactly two isomorphism classes on 19 vertices; these
+  are precisely the two bichromatic-forbidding candidates on 19 vertices with
+  external degrees $\{4,4,4,7\}$ (enumeration indices 3577 and 3578).
+  Operation B yields one graph on 20 vertices, precisely the unique
+  bichromatic-forbidding candidate there with external degrees $\{4,4,4,4\}$
+  (index 17594).
+\end{itemize}
+
+Every remaining bichromatic-forbidding 4-candidate on at most 21 vertices has
+external degree multiset $\{4,4,4,5\}$ and is therefore, by
+Lemma~\ref{lem:signature}, not in~$\cG$.  There are 39 such graphs: index
+5711 on 19 vertices; indices 10674, 10679, 18424, 18468, 18991, 19032, 19044,
+19045, 19054 on 20 vertices; and all 29 on 21 vertices (indices listed in
+Appendix~\ref{app:indices}).  This proves Theorem~\ref{thm:census}. \qed
+
+\begin{proof}[Proof of Theorem~\ref{thm:thin}]
+By Lemma~\ref{lem:orders}, the words of generating sequences ending in a
+graph with at most 28 vertices are
+\[
+A,\quad AC,\quad AB,\quad ACB,\quad AB^2,\quad ACB^2,\quad AB^3,\quad A^2 ,
+\]
+ending on $16,19,20,23,24,27,28,28$ vertices.  The constructions of
+Operations A and B are invariant under rotations and reflections of the
+labelling of $Q$, so each has a single output, whereas Operation C depends on
+the choice of the edge $v_1v_2$.  The only application of C in these words is
+to $G_{16}$, where it produces two graphs.  Hence the eight words yield at
+most $1+2+1+2+1+2+1+1=11$ graphs.  These are pairwise nonisomorphic: the two
+graphs $C(G_{16})$ are nonisomorphic; Operation B is injective on isomorphism
+classes, because deleting the external vertices of $B(H)$ recovers $H$; and
+the two graphs on 28 vertices have external degrees $\{4,4,4,4\}$ and
+$\{5,5,5,5\}$.  (The script confirms the count by generating all members of
+$\cG$ with at most 28 vertices.)  All eleven are bichromatic-forbidding
+4-candidates and so are counted in Table~1 of~\DLM; subtracting them order by
+order gives the last column of Table~\ref{tab:thin}, and
+$475\,380-11=475\,369$.
+
+The subtraction does not depend on the notion of isomorphism under which the
+graphs of Table~1 are counted.  A 4-candidate $G$ other than the diamond has
+an induced outer cycle, so adding a vertex adjacent to its four external
+vertices gives a triangulation, on more than four vertices, in which every
+triangle bounds a face; such a triangulation is 4-connected, and hence $G$ is
+3-connected.  By Whitney's
+theorem, every isomorphism between the underlying graphs of two such
+candidates is therefore an isomorphism of plane graphs, possibly reversing
+the orientation, and it carries the outer face---the only face of length
+four---to the outer face.  Moreover each of the eleven graphs has an
+orientation-reversing automorphism.  Indeed, the diamond has two reflections,
+each fixing two opposite vertices; Operations A and B are compatible with
+every symmetry of the outer cycle, so automorphisms extend through them; and
+every outer edge of $G_{16}$ is mapped to itself by one of the two
+reflections, which therefore extends through Operation~C at that edge.  (The
+script confirms this for all eleven graphs.)  So each of them is counted
+exactly once whether or not mirror images are identified.
+\end{proof}
+
+
+\section{The minimal counterexample}\label{sec:M}
+
+Let $M$ be the plane graph on vertex set $\{0,1,\ldots,18\}$ given by the
+following rotation system (neighbors of each vertex in clockwise order); $M$
+is the candidate with enumeration index 5711 on 19 vertices in~\DLM.
+\[
+\begin{array}{r@{\;:\;}l@{\qquad\qquad}r@{\;:\;}l}
+0 & 1,\,14,\,18,\,17,\,3 & 10 & 13,\,15,\,11,\,7,\,8\\
+1 & 0,\,2,\,15,\,14 & 11 & 15,\,16,\,9,\,7,\,10\\
+2 & 1,\,3,\,16,\,15 & 12 & 4,\,5,\,16,\,17,\,18,\,13\\
+3 & 0,\,17,\,16,\,2 & 13 & 10,\,8,\,4,\,12,\,18,\,14,\,15\\
+4 & 12,\,13,\,8,\,6,\,5 & 14 & 13,\,18,\,0,\,1,\,15\\
+5 & 12,\,4,\,6,\,9,\,16 & 15 & 11,\,10,\,13,\,14,\,1,\,2,\,16\\
+6 & 4,\,8,\,7,\,9,\,5 & 16 & 12,\,5,\,9,\,11,\,15,\,2,\,3,\,17\\
+7 & 6,\,8,\,10,\,11,\,9 & 17 & 0,\,18,\,12,\,16,\,3\\
+8 & 13,\,10,\,7,\,6,\,4 & 18 & 0,\,14,\,13,\,12,\,17\\
+9 & 16,\,5,\,6,\,7,\,11 & \multicolumn{2}{l}{}
+\end{array}
+\]
+
+\begin{proposition}\label{prop:Mcandidate}
+$M$ is a $4$-candidate with outer face bounded by the induced $4$-cycle
+$Q=0\,1\,2\,3$, whose external degrees are $\deg 0=5$,
+$\deg 1=\deg 2=\deg 3=4$.
+\end{proposition}
+
+\begin{proof}
+$M$ is connected and has 19 vertices and $50=3\cdot 19-7$ edges.  Tracing the
+faces of the rotation system yields 33 faces, so Euler's formula
+$19-50+33=2$ confirms a sphere embedding; the faces consist of one quadrilateral $0\,1\,2\,3$ (taken
+as the outer face) and 32 triangles, listed in Appendix~\ref{app:M}.  Direct
+inspection of the adjacency lists shows that the graph contains exactly 32
+triangles, so every triangle bounds a face; that $Q$ is induced
+($02,13\notin E(M)$); and that every internal vertex has degree at least five
+(the internal degree sequence is $5^{11}\,6\,7^2\,8$).  These are all the
+conditions in the definition of a 4-candidate.
+\end{proof}
+
+\begin{proposition}\label{prop:Mforbidding}
+$M$ is bichromatic-forbidding.
+\end{proposition}
+
+\begin{proof}
+Suppose $\varphi$ is a 4-coloring of $M$, with colors $\{A,B,C,D\}$, such
+that $\varphi(0)=\varphi(2)=A$ and $\varphi(1)=\varphi(3)=B$.  Vertex 17 is
+adjacent to 0 and 3, so $\varphi(17)\in\{C,D\}$; since the precoloring is
+invariant under swapping $C$ and $D$, we may assume $\varphi(17)=C$.  Now
+each of the following vertices is adjacent to three vertices already assigned
+three distinct colors, and is therefore forced:
+\[
+\begin{array}{l@{\quad\Longrightarrow\quad}l}
+16\sim 2\,(A),\ 3\,(B),\ 17\,(C) & \varphi(16)=D,\\
+15\sim 2\,(A),\ 1\,(B),\ 16\,(D) & \varphi(15)=C,\\
+14\sim 0\,(A),\ 1\,(B),\ 15\,(C) & \varphi(14)=D,\\
+18\sim 0\,(A),\ 17\,(C),\ 14\,(D) & \varphi(18)=B,\\
+12\sim 18\,(B),\ 17\,(C),\ 16\,(D) & \varphi(12)=A.
+\end{array}
+\]
+But vertex 13 is adjacent to $12\,(A)$, $18\,(B)$, $15\,(C)$ and $14\,(D)$,
+so no color remains for it---a contradiction.  Hence no 4-coloring of $M$ is
+bichromatic on~$Q$.
+\end{proof}
+
+\begin{remark}\label{rem:Mcolorable}
+$M$ is 4-colorable, and in fact only the bichromatic type is forbidden,
+consistent with Corollary~17 of~\DLM: the coloring with color classes
+$A=\{0,6,13,16\}$, $B=\{1,8,11,12\}$, $C=\{2,4,9,10,14,17\}$,
+$D=\{3,5,7,15,18\}$ is proper and rainbow on $Q$, and both diagonal types
+also extend (verified in the ancillary script).
+\end{remark}
+
+\begin{corollary}\label{cor:M}
+$M$ is a counterexample to Conjecture~$30$ of~\DLM.  Granted the
+completeness of the enumeration of~\DLM{} on at most $19$ vertices, it is the
+unique smallest one.
+\end{corollary}
+
+\begin{proof}
+By Propositions~\ref{prop:Mcandidate} and~\ref{prop:Mforbidding}, $M$ is a
+bichromatic-forbidding 4-candidate.  Its external degree multiset is
+$\{4,4,4,5\}$, which by Lemma~\ref{lem:signature} is not the signature of any
+operation; hence $M\notin\cG$.  Note that Lemma~\ref{lem:orders} alone cannot
+detect this: order $19=16+3$ is reachable, and indeed two of the three
+bichromatic-forbidding candidates on 19 vertices are generated.  Minimality
+and uniqueness follow from the census of Section~\ref{sec:census}: the only
+other bichromatic-forbidding 4-candidates in the enumeration with at most 19
+vertices are the diamond, $G_{16}$ and the two graphs $C(G_{16})$, all
+in~$\cG$.
+\end{proof}
+
+\section{The annulus and the pentagonal core}\label{sec:annulus}
+
+The forcing chain in Proposition~\ref{prop:Mforbidding} is not an accident of
+$M$; it factors through a decomposition of $M$ into two pieces, each with a
+transparent role, and the same decomposition turns out to underlie all 39
+counterexamples.
+
+\subsection{The four-to-five annulus}
+
+Let $\cA$ be the triangulated annulus with outer boundary the 4-cycle
+$U=u_1u_2u_3u_4$, inner boundary the 5-cycle $V=v_1v_2v_3v_4v_5$, no other
+vertices, and the nine cross-edges
+\[
+u_1v_4,\ u_1v_5,\qquad u_2v_2,\ u_2v_3,\ u_2v_4,\qquad u_3v_1,\ u_3v_2,\qquad
+u_4v_1,\ u_4v_5,
+\]
+whose nine triangular faces are
+\[
+u_1u_2v_4,\ \ u_2u_3v_2,\ \ u_3u_4v_1,\ \ u_4u_1v_5,\quad
+u_3v_1v_2,\ \ u_2v_2v_3,\ \ u_2v_3v_4,\ \ u_1v_4v_5,\ \ u_4v_5v_1;
+\]
+see Figure~\ref{fig:annulus}.  Recall that a 4-coloring of the 5-cycle $V$
+is \emph{paired} if $\varphi(v_1)=\varphi(v_4)$ and
+$\varphi(v_2)=\varphi(v_5)$.  Since consecutive vertices of a cycle receive
+distinct colors, a paired coloring has the pattern $(A,B,C,A,B)$ for three
+distinct colors.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.00,every node/.style={font=\small}]
+  \coordinate (u1) at (-3.00,2.30);
+  \coordinate (u2) at ( 3.00,2.30);
+  \coordinate (u3) at ( 3.00,-2.30);
+  \coordinate (u4) at (-3.00,-2.30);
+  \coordinate (v1) at (-0.75,-1.00);
+  \coordinate (v2) at ( 0.80,-0.90);
+  \coordinate (v3) at ( 1.25,0.15);
+  \coordinate (v4) at ( 0.60,1.08);
+  \coordinate (v5) at (-1.25,0.20);
+
+  \draw[boundaryedge] (u1)--(u2)--(u3)--(u4)--cycle;
+  \draw[boundaryedge] (v1)--(v2)--(v3)--(v4)--(v5)--cycle;
+  \draw[gadgetedge]
+    (u1)--(v4) (u1)--(v5)
+    (u2)--(v2) (u2)--(v3) (u2)--(v4)
+    (u3)--(v1) (u3)--(v2)
+    (u4)--(v1) (u4)--(v5);
+
+  \node[colorvertex,fill=colorA,label={[font=\scriptsize]above left:$u_1$}] at (u1) {$A$};
+  \node[colorvertex,fill=colorB,label={[font=\scriptsize]above right:$u_2$}] at (u2) {$B$};
+  \node[colorvertex,fill=colorA,label={[font=\scriptsize]below right:$u_3$}] at (u3) {$A$};
+  \node[colorvertex,fill=colorB,label={[font=\scriptsize]below left:$u_4$}] at (u4) {$B$};
+
+  \node[colorvertex,fill=colorC,label={[font=\scriptsize]below left:$v_1$}] at (v1) {$C$};
+  \node[colorvertex,fill=colorD,label={[font=\scriptsize]below right:$v_2$}] at (v2) {$D$};
+  \node[colorvertex,fill=colorA,label={[font=\scriptsize]right:$v_3$}] at (v3) {$A$};
+  \node[colorvertex,fill=colorC,label={[font=\scriptsize]above:$v_4$}] at (v4) {$C$};
+  \node[colorvertex,fill=colorD,label={[font=\scriptsize]left:$v_5$}] at (v5) {$D$};
+
+  \node[font=\small\bfseries,text=black!70] at (0,2.85)
+    {bichromatic outer pattern \(A,B,A,B\)};
+  \node[font=\small\bfseries,text=black!70] at (0,-2.85)
+    {paired inner pattern \(C,D,A,C,D\)};
+\end{tikzpicture}
+\caption{The four-to-five annulus $\cA$.  Cross-edges force a bichromatic
+coloring of $U$ to induce the paired pattern $\varphi(v_1)=\varphi(v_4)$,
+$\varphi(v_2)=\varphi(v_5)$ on $V$; conversely, the displayed paired pattern
+extends outward.  In the minimal counterexample $M$, the annulus appears with
+$(u_1,u_2,u_3,u_4)=(3,0,1,2)$ and $(v_1,\ldots,v_5)=(15,14,18,17,16)$.}
+\label{fig:annulus}
+\end{figure}
+
+\begin{lemma}[Annulus transfer]\label{lem:annulus}
+Let $F$ be a plane graph with outer boundary the induced cycle $V$, and let
+$G$ be obtained by gluing $\cA$ to $F$ along $V$.  Then $G$ has a proper
+$4$-coloring that is bichromatic on $U$ if and only if $F$ has a proper
+$4$-coloring whose restriction to $V$ is paired.
+\end{lemma}
+
+\begin{proof}
+Suppose first that $G$ has a proper 4-coloring $\varphi$ with
+$\varphi(u_1)=\varphi(u_3)=A$ and $\varphi(u_2)=\varphi(u_4)=B$.  Each of
+$v_1,v_2,v_4,v_5$ is adjacent to one outer vertex of color $A$ and one of
+color $B$, so these four vertices use only the remaining colors $C$ and $D$.
+Since $v_1v_2$, $v_4v_5$ and $v_5v_1$ are edges, after possibly exchanging
+$C$ and $D$ we get $\varphi(v_1)=\varphi(v_4)=C$ and
+$\varphi(v_2)=\varphi(v_5)=D$.  Moreover $v_3$ is adjacent to $v_2\,(D)$,
+$v_4\,(C)$ and $u_2\,(B)$, so $\varphi(v_3)=A$.  The restriction of $\varphi$
+to $F$ is therefore a proper coloring that is paired on~$V$.
+
+Conversely, given a proper coloring of $F$ with
+$\varphi(v_1)=\varphi(v_4)=C$, $\varphi(v_2)=\varphi(v_5)=D$ and
+$\varphi(v_3)=A$, let $B$ be the fourth color and set
+$\varphi(u_1)=\varphi(u_3)=A$, $\varphi(u_2)=\varphi(u_4)=B$.  Inspection of
+the nine cross-edges and the cycle $U$ shows this extension is proper, and it
+is bichromatic on~$U$.
+\end{proof}
+
+\subsection{The pentagonal core of \texorpdfstring{$M$}{M}}
+
+Let $K=M-\{0,1,2,3\}$, the plane graph obtained from $M$ by deleting the four
+external vertices; explicitly, $K$ has the rotation system
+\[
+\begin{array}{r@{\;:\;}l@{\qquad\qquad}r@{\;:\;}l}
+4 & 12,\,13,\,8,\,6,\,5 & 12 & 4,\,5,\,16,\,17,\,18,\,13\\
+5 & 12,\,4,\,6,\,9,\,16 & 13 & 10,\,8,\,4,\,12,\,18,\,14,\,15\\
+6 & 4,\,8,\,7,\,9,\,5 & 14 & 13,\,18,\,15\\
+7 & 6,\,8,\,10,\,11,\,9 & 15 & 11,\,10,\,13,\,14,\,16\\
+8 & 13,\,10,\,7,\,6,\,4 & 16 & 12,\,5,\,9,\,11,\,15,\,17\\
+9 & 16,\,5,\,6,\,7,\,11 & 17 & 18,\,12,\,16\\
+10 & 13,\,15,\,11,\,7,\,8 & 18 & 14,\,13,\,12,\,17\\
+11 & 15,\,16,\,9,\,7,\,10 & \multicolumn{2}{l}{}
+\end{array}
+\]
+
+\begin{proposition}\label{prop:K}
+$K$ is a $5$-candidate whose outer face is bounded by the induced $5$-cycle
+$V=15\,14\,18\,17\,16$.  No proper $4$-coloring of $K$ is paired on $V$
+with respect to this cyclic order; that is, none satisfies
+$\varphi(15)=\varphi(17)$ and $\varphi(14)=\varphi(16)$.
+\end{proposition}
+
+\begin{proof}
+$K$ is connected and has 15 vertices and $37=3\cdot 15-8$ edges, the correct
+count for a triangulated disk with boundary of length five.  Face-tracing
+yields 24 faces
+(Euler: $15-37+24=2$): the pentagon $15\,14\,18\,17\,16$, taken as the outer
+face, and 23 triangles, which inspection shows are exactly the 23 triangles
+of the abstract graph (Appendix~\ref{app:K}); so every triangle bounds a
+face.  The cycle $V$ is induced, and the internal vertices $4,\ldots,13$ have
+degrees $5,5,5,5,5,5,5,5,6,7$, all at least five.  Hence $K$ is a
+5-candidate.
+
+Now suppose $\varphi$ is a proper 4-coloring of $K$ with
+$\varphi(15)=\varphi(17)=A$, $\varphi(14)=\varphi(16)=B$, and
+$\varphi(18)=C$ (a third color, as 18 is adjacent to 14 and 17).  Vertex 13
+is adjacent to $15\,(A)$, $14\,(B)$ and $18\,(C)$, so $\varphi(13)=D$.
+Vertex 12 is adjacent to $17\,(A)$, $16\,(B)$ and $18\,(C)$, so
+$\varphi(12)=D$.  But 12 and 13 are adjacent---a contradiction.  See
+Figure~\ref{fig:core}.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05,every node/.style={font=\small}]
+  \coordinate (p1) at (-2.15,-0.90);
+  \coordinate (p2) at (-0.25,-1.85);
+  \coordinate (p3) at (2.10,-0.65);
+  \coordinate (p4) at (1.30,1.55);
+  \coordinate (p5) at (-1.45,1.45);
+  \coordinate (x13) at (-0.05,-0.65);
+  \coordinate (x12) at (0.20,0.55);
+
+  \draw[boundaryedge] (p1)--(p2)--(p3)--(p4)--(p5)--cycle;
+  \draw[gadgetedge]
+    (x13)--(p1) (x13)--(p2) (x13)--(p3)
+    (x12)--(p3) (x12)--(p4) (x12)--(p5);
+  \draw[badred,line width=2.2pt] (x13)--(x12);
+
+  \node[colorvertex,fill=colorA,label={[font=\scriptsize]below left:$v_1=15$}] at (p1) {$A$};
+  \node[colorvertex,fill=colorB,label={[font=\scriptsize]below:$v_2=14$}] at (p2) {$B$};
+  \node[colorvertex,fill=colorC,label={[font=\scriptsize]below right:$v_3=18$}] at (p3) {$C$};
+  \node[colorvertex,fill=colorA,label={[font=\scriptsize]above right:$v_4=17$}] at (p4) {$A$};
+  \node[colorvertex,fill=colorB,label={[font=\scriptsize]above left:$v_5=16$}] at (p5) {$B$};
+  \node[colorvertex,fill=colorD,label={[font=\scriptsize,label distance=-2pt]below right:$13$}] at (x13) {$D$};
+  \node[colorvertex,fill=colorD,label={[font=\scriptsize,label distance=-1pt]above:$12$}] at (x12) {$D$};
+
+  \node[fill=white,inner sep=1.5pt,font=\scriptsize\bfseries,text=badred]
+    at (-0.78,-0.03) {forbidden};
+\end{tikzpicture}
+\caption{The local contradiction in the pentagonal core $K$.  Under any
+paired coloring of the boundary, the three differently colored neighbors
+force both 13 and 12 to receive the fourth color $D$, but the red edge
+$12\,13$ makes this impossible.  The figure shows only the seven vertices used in the
+argument; it is a subgraph of $K$, not a replacement for the full
+rotation-system certificate.}
+\label{fig:core}
+\end{figure}
+
+\begin{proposition}\label{prop:Mglue}
+$M$ is obtained by gluing $\cA$ to $K$ along $V$, with
+$(u_1,u_2,u_3,u_4)=(3,0,1,2)$ and $(v_1,v_2,v_3,v_4,v_5)=(15,14,18,17,16)$.
+Consequently, Lemma~\ref{lem:annulus} and Proposition~\ref{prop:K} give a
+second proof of Proposition~\ref{prop:Mforbidding}.
+\end{proposition}
+
+\begin{proof}
+Comparing rotation systems: the external vertices $0,1,2,3$ of $M$ have
+exactly the neighbors outside $Q$ prescribed by the annulus under the stated
+correspondence ($0\sim 14,17,18$; $1\sim 14,15$; $2\sim 15,16$;
+$3\sim 16,17$), $M-\{0,1,2,3\}=K$, and $15\,14\,18\,17\,16$ is the cycle of
+quad-neighbors.  If a 4-coloring of $M$ were bichromatic on $Q$,
+Lemma~\ref{lem:annulus} would produce a proper 4-coloring of $K$ paired on
+$V$, contradicting Proposition~\ref{prop:K}.
+\end{proof}
+
+\subsection{The gluing construction in general}
+
+The decomposition of $M$ is an instance of a general construction.
+
+\begin{lemma}[Gluing]\label{lem:gluing}
+Let $F$ be a plane graph whose outer face is bounded by a cycle
+$V=v_1\ldots v_5$, and let $G$ be obtained by gluing $\cA$ to $F$ along~$V$.
+Then $G$ is a $4$-candidate if and only if $F$ is a $5$-candidate, $V$ is
+induced in $F$, and $\deg_F v_3\ge 4$.  In that case $G$ has external degree
+multiset $\{4,4,4,5\}$, and $G$ is bichromatic-forbidding if and only if $F$
+admits no proper $4$-coloring paired on~$V$.
+\end{lemma}
+
+\begin{proof}
+The faces of $G$ are the faces of $F$ other than the outer pentagon, the nine
+triangles of~$\cA$, and the outer face, bounded by~$U$.
+
+Suppose first that $F$ is a 5-candidate, that $V$ is induced and that
+$\deg_Fv_3\ge4$.  Then $G$ is a canvas with outer 4-cycle $U$.  Every triangle of
+$G$ bounds a face: triangles inside $F$ are facial in $F$ and remain so; a
+triangle meeting $\{u_1,\ldots,u_4\}$ uses only edges of $U$, cross-edges,
+and edges of $V$ (as $V$ is induced in $F$, there are no chords), and
+enumerating these possibilities yields exactly the nine faces of~$\cA$.  The
+internal vertices of $F$ keep their degrees.  Every $v_i$ has degree at least
+three in $F$, since the triangular face on $v_{i-1}v_i$ is not
+$v_{i-1}v_iv_{i+1}$ ($V$ being induced); the vertices $v_1,v_2,v_4,v_5$ gain
+two cross-edges and $v_3$, of degree at least four, gains one, so all have
+degree at least five in~$G$.  Hence $G$ is a 4-candidate.
+
+Conversely, suppose that $G$ is a 4-candidate.  The inner faces of $F$ are
+inner faces of $G$, so $F$ is a canvas.  A triangle of $F$ is a triangle of
+$G$ and so bounds a face of $G$; this face is not one of the nine faces of
+$\cA$, each of which contains a vertex of $U$, so it is a face of~$F$.  The
+internal vertices of $F$ are internal vertices of $G$, of the same degree.
+Hence $F$ is a 5-candidate.  If $V$ had a chord $v_{i-1}v_{i+1}$ in $F$, then
+$v_{i-1}v_iv_{i+1}$ would be a triangle of $F$ and hence an inner face of
+$F$, so that $\deg_Fv_i=2$ and $\deg_Gv_i\le 4$; this is impossible, because
+$v_i$ is an internal vertex of~$G$.  Finally
+$\deg_Fv_3=\deg_Gv_3-1\ge 4$.
+
+In both cases the external degrees of $G$ are $\deg u_2=5$ and
+$\deg u_1=\deg u_3=\deg u_4=4$, and the coloring claim is
+Lemma~\ref{lem:annulus}.
+\end{proof}
+
+\subsection{The fingerprint of the annulus}
+
+\begin{proof}[Proof of Theorem~\ref{thm:structure}]
+(i) Let $F$ be a core.  By Lemma~\ref{lem:gluing}, gluing $\cA$ onto $F$
+gives a bichromatic-forbidding 4-candidate with external degree multiset
+$\{4,4,4,5\}$.  By Lemma~\ref{lem:signature}, a 4-candidate with these
+external degrees is not in~$\cG$ (and by Lemma~\ref{lem:loose} it cannot be
+obtained from the diamond under any of the readings of
+Section~\ref{sec:readings}).
+
+(ii) Let $G$ be a 4-candidate with outer cycle $U=u_1u_2u_3u_4$, labelled so
+that $\deg u_2=5$ and $\deg u_1=\deg u_3=\deg u_4=4$.  The cycle $U$ is
+induced, since $G$ is not the diamond.  For $i\in\{1,2,3,4\}$ let $a_i$ be
+the third vertex of the inner face on the edge $u_iu_{i+1}$, with indices
+modulo four; it is an internal vertex, because $U$ is induced.  The inner
+faces at $u_i$ form a fan between the edges $u_iu_{i-1}$ and $u_iu_{i+1}$,
+whose first and last faces are $u_{i-1}u_ia_{i-1}$ and $u_iu_{i+1}a_i$.  For
+$i\in\{1,3,4\}$ the vertex $u_i$ has degree four, so the fan has three faces
+and the middle one is $u_ia_{i-1}a_i$; thus $a_{i-1}\ne a_i$, the vertices
+$a_{i-1}$ and $a_i$ are adjacent, and $u_i$ has no further neighbors.  The
+vertex $u_2$ has degree five, so its fan has the four faces $u_1u_2a_1$,
+$u_2a_1x$, $u_2xa_2$, $u_2u_3a_2$, where $x$ is the fifth neighbor of $u_2$,
+an internal vertex, and $a_1$, $x$, $a_2$ are distinct.  Hence
+\[
+W=a_3\,a_2\,x\,a_1\,a_4
+\]
+is a closed walk in $G-U$.  Its five vertices are distinct.  Indeed,
+consecutive ones are adjacent, and $a_1\ne a_2$.  If $x=a_3$, then $xu_2u_3$
+would be a triangle of $G$; it would bound a face, necessarily the inner face
+on $u_2u_3$, so that $x=a_2$, which is not the case.  In the same way $x=a_4$
+would give $x=a_1$ (the triangle $xu_1u_2$), $a_1=a_3$ would give $a_1=a_2$
+(the triangle $a_1u_2u_3$), and $a_2=a_4$ would give $a_2=a_1$ (the triangle
+$a_2u_1u_2$).  So $W$ is a 5-cycle, which we label
+$V=v_1v_2v_3v_4v_5=a_3\,a_2\,x\,a_1\,a_4$.  By construction, the edges between
+$U$ and the rest of $G$ are the nine edges
+\[
+u_1v_4,\ u_1v_5,\qquad u_2v_2,\ u_2v_3,\ u_2v_4,\qquad u_3v_1,\ u_3v_2,\qquad
+u_4v_1,\ u_4v_5,
+\]
+and the inner faces of $G$ at the vertices of $U$ are the nine faces
+of~$\cA$.  Deleting $U$ merges these nine faces and the outer face of $G$
+into a single face of $F=G-U$, bounded by~$V$.  Thus $F$ is a plane graph
+whose outer face is bounded by $V$, and $G$ is obtained by gluing $\cA$ to
+$F$ along~$V$.  By Lemma~\ref{lem:gluing}, $F$ is a 5-candidate, $V$ is
+induced in $F$ and $\deg_Fv_3\ge 4$; and if $G$ is bichromatic-forbidding,
+then $F$ has no proper 4-coloring paired on $V$, so $F$ is a core.
+
+(iii) By the census of Section~\ref{sec:census}, each of the 39
+counterexamples has external degree multiset $\{4,4,4,5\}$, so (ii) applies
+to it.  The four nontrivial members of $\cG$ on at most 21 vertices have
+external signatures $\{5,5,5,5\}$, $\{4,4,4,7\}$ or $\{4,4,4,4\}$, so none of
+them is $\cA$ glued onto any graph.
+\end{proof}
+
+The ancillary script confirms (iii) directly, without using (ii).  For each
+of the 39 counterexamples, with the outer cycle aligned so that $u_2$ is its
+unique degree-five vertex: the four external vertices are joined to the rest
+of the graph by exactly nine edges; these nine cross-edges realize precisely
+the incidence pattern of $\cA$ (in particular there is a unique inner vertex
+$v_3$ adjacent only to $u_2$); the five neighbors of the outer cycle form an
+induced 5-cycle $v_1\ldots v_5$; the graph minus the outer cycle is a
+5-candidate; and an exhaustive search confirms that this core admits no
+proper 4-coloring paired on $v_1\ldots v_5$.
+
+By the proof of (ii), a 4-candidate has external degree multiset
+$\{4,4,4,5\}$ if and only if it is $\cA$ glued onto a 5-candidate with
+induced outer cycle in which $\deg v_3\ge 4$, whether or not it is
+bichromatic-forbidding; the script confirms this for all $2\,469$ such
+4-candidates in the enumeration, of which only 39 are
+bichromatic-forbidding.  The conditions in the definition of a core cannot be
+dropped: a pentagon with the two chords $v_1v_3$, $v_1v_4$ is a 5-candidate
+without paired colorings, but gluing $\cA$ onto it does not give a candidate.
+The cores of the 39 counterexamples have 15, 16 and 17 vertices for the
+counterexamples on 19, 20 and 21 vertices respectively.  In the other
+direction, the enumeration contains no bichromatic-forbidding 4-candidate
+with external degrees $\{4,4,4,5\}$ on fewer than 19 vertices and only $M$ on
+19, so Theorem~\ref{thm:structure} yields a statement about 5-candidates,
+granted completeness: there is no core on at most 14 vertices, and $K$ is the
+unique smallest one.  Beyond 21 vertices, ``counterexample to
+Conjecture~30'' and ``annulus glued onto a core'' no longer coincide: the
+graphs $G_k$ with $k\ge 1$ of Theorem~\ref{thm:family} are counterexamples
+with external degrees $\{4,4,4,4\}$, obtained from an annulus gluing by
+Operation~B.
+
+\section{The infinite family}\label{sec:family}
+
+For a 4-candidate $F$ with induced outer cycle $q_1q_2q_3q_4$, let $R(F)$
+denote the output of Operation B (Lemma~28 of~\DLM): add a new outer cycle
+$w_1w_2w_3w_4$ and the edges $w_iq_i$, $w_iq_{i+1}$ for $i\in\{1,\ldots,4\}$,
+indices modulo four.  Define
+\[
+G_0=M,\qquad G_{k+1}=R(G_k)\quad(k\ge 0).
+\]
+The outer cycle of each $G_k$ is induced ($w_1w_3,w_2w_4\notin E$ by
+construction, and $Q$ is induced in $M$), so the recursion is well defined;
+see Figure~\ref{fig:family}.
+
+\begin{proposition}\label{prop:family}
+For every $k\ge 0$, the graph $G_k$ is a bichromatic-forbidding $4$-candidate
+on $19+4k$ vertices.
+\end{proposition}
+
+\begin{proof}
+The case $k=0$ is Propositions~\ref{prop:Mcandidate}
+and~\ref{prop:Mforbidding}.  Lemma~28 of~\DLM{} states that $R(F)$ is a
+4-candidate and is bichromatic-forbidding if and only if $F$ is; each
+application adds four vertices.  Induction completes the proof.  (As an
+independent check, the ancillary script verifies directly that $G_1$, $G_2$
+and $G_3$, on 23, 27 and 31 vertices, are bichromatic-forbidding
+4-candidates.)
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05,every node/.style={font=\small}]
+  \coordinate (q1) at (-0.72,0.72);
+  \coordinate (q2) at ( 0.72,0.72);
+  \coordinate (q3) at ( 0.72,-0.72);
+  \coordinate (q4) at (-0.72,-0.72);
+  \coordinate (w1) at (-1.55,1.55);
+  \coordinate (w2) at ( 1.55,1.55);
+  \coordinate (w3) at ( 1.55,-1.55);
+  \coordinate (w4) at (-1.55,-1.55);
+  \coordinate (z1) at (-2.40,2.40);
+  \coordinate (z2) at ( 2.40,2.40);
+  \coordinate (z3) at ( 2.40,-2.40);
+  \coordinate (z4) at (-2.40,-2.40);
+
+  \fill[colorA!10] (q1)--(q2)--(q3)--(q4)--cycle;
+
+  \draw[colorB!72,line width=.75pt]
+    (w1)--(q1) (w1)--(q2) (w2)--(q2) (w2)--(q3)
+    (w3)--(q3) (w3)--(q4) (w4)--(q4) (w4)--(q1);
+  \draw[colorD!68,line width=.75pt]
+    (z1)--(w1) (z1)--(w2) (z2)--(w2) (z2)--(w3)
+    (z3)--(w3) (z3)--(w4) (z4)--(w4) (z4)--(w1);
+
+  \draw[colorA,line width=1.6pt] (q1)--(q2)--(q3)--(q4)--cycle;
+  \draw[colorB,line width=1.6pt] (w1)--(w2)--(w3)--(w4)--cycle;
+  \draw[colorD,line width=1.6pt] (z1)--(z2)--(z3)--(z4)--cycle;
+
+  \foreach \p in {q1,q2,q3,q4}
+    \filldraw[fill=colorA,draw=black!55] (\p) circle (1.7pt);
+  \foreach \p in {w1,w2,w3,w4}
+    \filldraw[fill=colorB,draw=black!55] (\p) circle (1.7pt);
+  \foreach \p in {z1,z2,z3,z4}
+    \filldraw[fill=colorD,draw=black!55] (\p) circle (1.7pt);
+
+  \node[align=center,font=\small\bfseries,text=colorA!75!black] at (0,0)
+    {\(G_0=M\)\\[-1mm]\scriptsize 19 vertices};
+  \node[fill=white,inner sep=1pt,text=colorB!80!black,font=\scriptsize\bfseries]
+    at (0,1.55) {\(G_1\)};
+  \node[fill=white,inner sep=1pt,text=colorD!80!black,font=\scriptsize\bfseries]
+    at (0,2.40) {\(G_2\)};
+
+  \draw[->,line width=1pt,draw=black!60] (2.65,0)--(3.25,0);
+  \node[anchor=west,font=\small\bfseries] at (3.32,0) {\(\cdots\ G_k\)};
+  \node[font=\small\bfseries,text=black!70] at (0,-2.90)
+    {\(\lvert V(G_k)\rvert=19+4k\)};
+\end{tikzpicture}
+\caption{The infinite family.  Every application of $R$ (Operation B) adds
+one four-vertex triangulated ring.  Removing the outermost ring reverses the
+operation uniquely, which is what the peeling argument in
+Proposition~\ref{prop:peeling} exploits.}
+\label{fig:family}
+\end{figure}
+
+\begin{proposition}\label{prop:peeling}
+No graph $G_k$ belongs to~$\cG$.
+\end{proposition}
+
+\begin{proof}
+Induction on $k$.  The case $k=0$ is Corollary~\ref{cor:M}.  Let $k\ge 1$ and
+suppose for contradiction that $G_k$ has a generating sequence.  The four
+outer vertices of $G_k$ all have degree four (they were added by the last
+application of $R$), so by Lemma~\ref{lem:signature} the last operation of
+the sequence cannot be Operation A or Operation C; it must be Operation B.
+By the construction in Lemma~28 of~\DLM, the input of Operation B is
+recovered from its output by deleting the four vertices of the outer
+face---an unambiguous deletion, since the outer face of the plane graph $G_k$
+is part of its data---and by the definition of $G_k$ this deletion yields
+exactly $G_{k-1}$.  Removing the last step of the supposed sequence would
+thus generate $G_{k-1}$, contradicting the induction hypothesis.
+\end{proof}
+
+Propositions~\ref{prop:family} and~\ref{prop:peeling} prove
+Theorem~\ref{thm:family}. \qed
+
+\section{Other readings of Conjecture 30}\label{sec:readings}
+
+Conjecture~30 speaks of ``a sequence of the operations described in
+Lemmas~27, 28, and~29'', and the three lemmas have different hypotheses.
+Lemma~27 is stated for an arbitrary plane graph $H$ with outer face bounded
+by a 4-cycle; Lemmas~28 and~29 are stated for a 4-candidate $H$ with induced
+outer cycle; and Lemma~29 guarantees that its output is a 4-candidate only
+under the additional assumption $\deg_Hv_1,\deg_Hv_2\ge 5$.  One can therefore
+read the conjecture in at least three ways, according to which graphs may
+occur in the middle of a sequence:
+
+\begin{enumerate}[label=\textup{(R\arabic*)},leftmargin=3.2em]
+\item Every graph of the sequence is a 4-candidate.  This is the reading used
+  so far; it defines~$\cG$.
+\item The lemmas are applied literally: Lemma~27 to any plane graph with
+  outer face bounded by a 4-cycle, and Lemmas~28 and~29 to any 4-candidate
+  with induced outer cycle.  An application of Lemma~29 with $\deg_Hv_1<5$ or
+  $\deg_Hv_2<5$ then produces a canvas that is not a candidate, to which only
+  Lemma~27 can be applied afterwards.
+\item The three constructions are applied to arbitrary canvases with outer
+  face of length four: A to any such canvas, and B and C to any such canvas
+  whose outer cycle $Q$ is induced (in C, $u_1$ is the apex of the triangular
+  face on $v_1v_2$; it is not on $Q$ because $Q$ is induced).
+\end{enumerate}
+
+In each case the constructions map canvases to canvases.  Let $\cG_i$ be the
+set of 4-candidates that can be obtained from the diamond under reading
+(R$i$); thus $\cG=\cG_1\subseteq\cG_2\subseteq\cG_3$.  Call a canvas
+\emph{loosely generated} if it can be obtained from the diamond under (R3).
+For an edge $e$ of the outer cycle of a canvas, the \emph{apex} of $e$ is the
+third vertex of the triangular face on~$e$.  We use two elementary facts
+about a canvas whose outer cycle is induced: every vertex has degree at least
+three, and the apex of every outer edge is an internal vertex.
+
+\begin{lemma}[Signatures under (R3)]\label{lem:loose}
+Let $G$ be a loosely generated canvas other than the diamond.
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item The outer cycle of $G$ is induced, and every external vertex of $G$ has
+  degree at least four.
+\item The apex of every edge of the outer cycle of $G$ has degree at least
+  four.
+\item If the last operation producing $G$ is A, then all external vertices of
+  $G$ and all apexes of its outer edges have degree exactly five.  If it is B
+  or C, then every edge of the outer cycle of $G$ has an end of degree four;
+  more precisely $D(G)=\{4,4,4,4\}$ for B, and $D(G)=\{4,4,4,d\}$ with
+  $d\ge 6$ for~C.
+\end{enumerate}
+In particular, no loosely generated canvas has external degree multiset
+$\{4,4,4,5\}$.
+\end{lemma}
+
+\begin{proof}
+By induction along the sequence; let $G$ be obtained from the loosely
+generated canvas $H$, which is the diamond or satisfies (a)--(c).
+
+\emph{Operation A.}  Each $u_i$ is adjacent exactly to
+$u_{i-1},u_{i+1},y_{i-1},x_i,y_i$, so the outer cycle is induced with all
+degrees five.  The apex of $u_iu_{i+1}$ is $y_i$, whose neighbors are
+$x_i,x_{i+1},v_{i+1},u_i,u_{i+1}$.
+
+\emph{Operation B.}  Here $Q$ is induced, so $H$ is not the diamond.  Each
+$u_i$ is adjacent exactly to $u_{i-1},u_{i+1},v_i,v_{i+1}$.  The apex of
+$u_iu_{i+1}$ is $v_{i+1}$, of degree $\deg_Hv_{i+1}+2\ge 6$ by (a) for~$H$.
+
+\emph{Operation C.}  Again $H$ is not the diamond.  The vertices
+$u_2,u_3,u_4$ have degree four, with neighbors as in the proof of
+Lemma~\ref{lem:orders}(i), so the outer cycle is induced and each of its
+edges has an end of degree four.  The vertex $u_1$ is the apex of an outer
+edge of $H$, so $\deg_Gu_1=\deg_Hu_1+2\ge 6$ by (b) for~$H$.  The apexes of
+$u_1u_2,u_2u_3,u_3u_4,u_4u_1$ are $v_2,v_3,v_4,v_1$, of degrees
+$\deg_Hv_2$, $\deg_Hv_3+2$, $\deg_Hv_4+2$, $\deg_Hv_1$, all at least four by
+(a) for~$H$.
+
+Finally, the external degrees of the diamond are $\{2,2,3,3\}$.
+\end{proof}
+
+Lemma~\ref{lem:loose} already shows that $M$ and the other 38 counterexamples
+of Theorem~\ref{thm:census} are not loosely generated.  More is true.
+
+\begin{proposition}[The reading does not matter]\label{prop:readings}
+$\cG_1=\cG_2=\cG_3$.  That is, a $4$-candidate can be obtained from the
+diamond under any of the readings \textup{(R1)}--\textup{(R3)} if and only if
+it belongs to~$\cG$.
+\end{proposition}
+
+\begin{proof}
+It suffices to show $\cG_3\subseteq\cG_1$.  For a canvas $G$ let $b(G)$ be
+the number of internal vertices of $G$ of degree less than five.  Let $H$ be
+loosely generated and let $G$ be obtained from $H$ by one operation.  We
+claim that $b(G)\ge b(H)$, and that $b(G)\ge 1$ if the operation is C and $H$
+is not the output of Operation~A.
+
+For Operation A, the internal vertices of $G$ are those of $H$, with
+unchanged degrees, the $v_i$, of degree $\deg_Hv_i+3\ge 5$, and the $x_i$ and
+$y_i$, of degree five; so $b(G)=b(H)$.  For Operation B they are those of
+$H$ and the $v_i$, of degree $\deg_Hv_i+2\ge 5$; so $b(G)=b(H)$.  For
+Operation C they are those of $H$ other than $u_1$, with unchanged degrees,
+and $v_1,v_2,v_3,v_4$, of degrees $\deg_Hv_1$, $\deg_Hv_2$, $\deg_Hv_3+2$,
+$\deg_Hv_4+2$; hence
+\[
+b(G)=b(H)-[\deg_Hu_1<5]+[\deg_Hv_1<5]+[\deg_Hv_2<5].
+\]
+If $H$ is the output of Operation A, then $u_1$, $v_1$, $v_2$ all have degree
+five by Lemma~\ref{lem:loose}(c), and $b(G)=b(H)$.  Otherwise one of
+$v_1,v_2$ has degree four by Lemma~\ref{lem:loose}(c), so $b(G)\ge b(H)$;
+moreover $b(G)\ge1$, since either $b(H)\ge 1$ or $\deg_Hu_1\ge5$.  This
+proves the claim.
+
+Now consider a sequence under (R3) from the diamond to a 4-candidate~$G$.
+Since $b(G)=0$ and $b$ never decreases, $b=0$ throughout, and by the claim
+every application of Operation C in the sequence is to the output of an
+application of Operation~A.  Next, no graph in the sequence has a non-facial
+triangle.  Indeed, a non-facial triangle $T$ of $H$ remains a non-facial
+triangle after Operations A and B, which leave $H$ and its faces intact, and
+after Operation C unless $T$ contains the deleted edge $v_1v_2$.  But when
+$H=A(H')$, the edge $v_1v_2$ is an edge $u_iu_{i+1}$ of the outer cycle of
+$H$, and the only common neighbor of $u_i$ and $u_{i+1}$ is the apex $y_i$,
+so the only triangle on this edge is a face.  Thus a non-facial triangle
+would persist to~$G$, which has none.
+
+Hence every graph in the sequence is a canvas without non-facial triangles
+and with all internal degrees at least five, that is, a 4-candidate, and the
+sequence is a generating sequence in the sense of (R1).
+\end{proof}
+
+\begin{corollary}\label{cor:readings}
+Lemma~\textup{\ref{lem:orders}(iii)} and
+Theorems~\ref{thm:census}--\ref{thm:thin} remain true when $\cG$ is replaced
+by $\cG_2$ or $\cG_3$; moreover, every sequence from the diamond to a
+$4$-candidate under \textup{(R2)} or \textup{(R3)} is a generating sequence,
+so that Lemma~\textup{\ref{lem:orders}(i)} and~\textup{(ii)} apply to it.  In
+particular, none of the graphs
+$G_k$ of Theorem~\ref{thm:family} can be obtained from the diamond by
+applying the three constructions to arbitrary canvases.
+\end{corollary}
+
+The ancillary script confirms Proposition~\ref{prop:readings} in two
+independent ways.  It implements exact inverses of the three constructions on
+arbitrary canvases and performs a complete backward search from each of the
+$112\,031$ candidates in the enumeration: only the diamond and the four
+graphs of Theorem~\ref{thm:census} lead back to the diamond.  It also
+generates forward, under (R3), all loosely generated canvases with at most 32
+vertices ($792$ up to isomorphism), and confirms that the 4-candidates among
+them are exactly the $20$ members of $\cG$ of these orders.\footnote{The
+backward search, and a forward search up to 28 vertices, give the same result
+if Operations B and C are also allowed on canvases whose outer cycle has a
+chord, whenever the construction makes sense.  This is to be expected: the
+only such loosely generated canvas is the diamond, to which C cannot be
+applied (the apex lies on $Q$).  The canvas $B(\mathrm{diamond})$ has an
+induced outer cycle with all external degrees four, the apexes of its outer
+edges have degrees $4,5,4,5$, and $b=2$.  So it satisfies (a)--(c) of
+Lemma~\ref{lem:loose}, the proofs of Lemma~\ref{lem:loose} and of the claim
+in the proof of Proposition~\ref{prop:readings} go through with it as an
+additional starting point, and since $b$ never decreases, no 4-candidate is
+obtained from it.}
+
+\begin{remark}[Operation C on a canvas that is not generated]\label{rem:Fplus}
+The construction of Lemma~29 does produce the counterexamples, when it is
+applied to a suitable canvas that is not a candidate.  Let $F$ be as in
+Lemma~\ref{lem:gluing}, and let $F^+$ be obtained from $F$ by adding the
+edge $v_2v_4$ in the outer face and a new vertex $z$ adjacent to
+$v_2,v_3,v_4$ inside the triangle $v_2v_3v_4$.  Then $F^+$ is a canvas with
+outer cycle $v_4v_2v_1v_5$ in which $z$ is the apex of the outer edge
+$v_4v_2$, and the construction of Lemma~29 applied to $F^+$ at this edge
+yields exactly the graph obtained by gluing $\cA$ to $F$, with $z$ in the
+role of $u_2$.  The canvas $F^+$ is not a candidate, since $z$ has degree
+three.
+
+For the minimal counterexample this reads $M=C(M^-)$, where
+$M^-=(M-\{1,2,3\})+\{14,17\}$ has outer cycle $17\,14\,15\,16$.  Since the
+external degrees of $M$ are $\{4,4,4,5\}$, the only operation that can
+produce $M$ is C with $u_1=0$, and it can be undone in only one way; so $M^-$
+is the unique canvas from which $M$ arises by a single construction.  The
+external degrees of $M^-$ are $5,5,5,6$, which is not a signature allowed by
+Lemma~\ref{lem:loose}(c), and $M^-$ is not the diamond.  This gives a
+second, very short proof that $M$ cannot be obtained from the diamond under
+any of the readings (R1)--(R3), and it shows that the failure of
+Conjecture~30 can equally be described as a matter of missing
+seeds: $M^-$ is not reachable.
+\end{remark}
+
+\section{Formal verification}\label{sec:lean}
+
+\begingroup\emergencystretch=3em
+
+The core results of this note have been formalised in Lean~4 with Mathlib;
+the formalisation is available in the accompanying repository
+\url{https://github.com/Dagulf795/lean}.  It comprises about $5\,000$ lines of
+definitions and proofs, plus machine-generated data for the individual
+graphs.  Every finite verification is carried out inside the Lean kernel
+(\lean{decide}; no \lean{native_decide}), so the development depends on no
+axioms beyond the three standard ones (\lean{propext},
+\lean{Classical.choice}, \lean{Quot.sound}).  It is logically independent of
+the script of Appendix~\ref{app:script}: for the individual graphs only the
+adjacency lists are taken from the enumeration data, and every property is
+proved from scratch.
+
+\paragraph{Setting.}
+A \emph{marked graph} is a finite simple graph together with a 4-cycle
+$v_1v_2v_3v_4$ in it, the \emph{marked cycle}; two marked graphs are
+isomorphic if some graph isomorphism carries one marked cycle onto the other
+up to a rotation or reflection.  Operations A, B and C are defined on
+\emph{arbitrary} marked graphs by the formulas of the Introduction, where in
+Operation~C the vertex $u_1$ may be any common neighbor of $v_1$ and $v_2$
+that is not on the marked cycle.  The class \lean{Generated} is the smallest
+class of marked graphs that contains the diamond and is closed under
+isomorphism and under the three operations.  No planarity, candidate,
+inducedness or degree condition is imposed.  Consequently \lean{Generated}
+contains every graph that can be obtained from the diamond under any of the
+readings (R1)--(R3) of Section~\ref{sec:readings}, and a proof that a marked
+graph does not belong to \lean{Generated} shows that it cannot be obtained
+under any of them.  The family $\cG$ of the Introduction is formalised as
+well (\lean{InFamily}): it is the smallest class that contains the diamond
+and is closed under isomorphism and under the three operations, where
+Operations B and C are applied only when the marked cycle is induced, $u_1$
+is a common neighbor of $v_1$ and $v_2$, and the output of every step is
+required to be a 4-candidate.  It is contained in \lean{Generated}
+(\lean{InFamily.generated}).
+
+Colorings are those of Mathlib, and \lean{BichromaticForbidding} is the
+definition of the Introduction verbatim.  The 4-candidates are defined
+without reference to an embedding: a marked graph $G$ with marked cycle $Q$
+satisfies \lean{IsCandidate} if
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item $G$ is connected and $|E(G)|=3|V(G)|-7$;
+\item every edge of $Q$ lies in exactly one triangle of $G$, and every other
+  edge of $G$ in exactly two;
+\item for every vertex $v$, the subgraph of $G$ induced by the neighbors of
+  $v$ is connected;
+\item every vertex not on $Q$ has degree at least five.
+\end{enumerate}
+A graph $G$ with a 4-cycle $Q$ satisfies (a)--(d) if and only if it has an
+embedding in the plane as a 4-candidate with outer face bounded by~$Q$.
+Indeed, the triangles of a 4-candidate are exactly its inner faces, which
+gives~(b); then (a) is Euler's formula, and (c) holds because the faces at a
+vertex form a fan or a wheel.  Conversely, let $X$ be the 2-complex formed by
+the vertices, edges and triangles of~$G$.  By (b) and (c) the link of every
+vertex of $X$ is a connected graph with all degrees 1 or 2, that is, a path
+or a cycle; so $X$ is a compact connected surface whose boundary is the
+cycle~$Q$.  By (a) and (b) it has $(2|E(G)|-4)/3$ triangles and Euler
+characteristic~1.  Hence $X$ is a disk, and an embedding of $X$ in the plane
+exhibits $G$ as a canvas with outer cycle $Q$ whose inner faces are precisely
+the triangles of~$G$.  This equivalence, which rests on the classification of
+surfaces, is not formalised.  It is needed only to interpret the positive
+statements ``$G$ is a 4-candidate''; the statements that a graph is \emph{not}
+generated do not involve it.  The 5-candidates (\lean{MarkedGraph5.IsCandidate})
+are defined in the same way, for a graph with a marked 5-cycle and with
+$3|V(G)|-8$ edges.
+
+\paragraph{Main statements.}
+Conjecture~30 and its refutation read as follows in Lean.
+\begin{alltt}
+def Conjecture30Statement : Prop :=
+  \(\forall\) C : MarkedGraph, C.IsCandidate \(\to\) C.BichromaticForbidding \(\to\) Generated C
+
+theorem conjecture30_false : \(\neg\) Conjecture30Statement
+
+theorem infinitely_many_counterexamples (k : \(\mathbb{N}\)) :
+    \(\exists\) C : MarkedGraph, Fintype.card C.V = 19 + 4 * k \(\wedge\) C.IsCandidate \(\wedge\)
+      C.BichromaticForbidding \(\wedge\) \(\neg\) Generated C
+\end{alltt}
+Since $\cG$ is contained in \lean{Generated}, the conjecture also fails in
+the formulation of the Introduction, with \lean{InFamily} in place of
+\lean{Generated} (\lean{conjecture30Family_false}).
+
+\paragraph{What is formalised.}
+\begin{itemize}[nosep,leftmargin=1.6em]
+\item \emph{The signature obstruction} in its reading-independent form
+  (Lemma~\ref{lem:signature} and the last statement of
+  Lemma~\ref{lem:loose}): no marked graph with external degrees $5,4,4,4$
+  belongs to \lean{Generated} (\lean{not_generated_of_signature}).
+\item \emph{The order obstruction} (Lemma~\ref{lem:orders}): if Operation~B
+  is applied only when the marked cycle is induced, and Operation~C only when
+  moreover $\deg v_1,\deg v_2\ge 5$, then every graph obtained from the
+  diamond has $4$ or $4+12a+4b+3c$ vertices with $a\ge 1$ and $c\le a$; in
+  particular not $17$, $18$, $21$, $22$, $25$ or $26$
+  (\lean{StrictGenerated.card_eq}, \lean{StrictGenerated.card_ne}).
+  Conversely, every such number is the order of a member of~$\cG$, so the
+  set of orders of the members of $\cG$ is exactly the set of
+  Lemma~\ref{lem:orders}(iii) (\lean{inFamily_card_iff}).  This uses the
+  structural parts of Lemmas~27 and~29 of~\DLM: if $H$ is a 4-candidate with
+  induced outer cycle, then $A(H)$ is a 4-candidate, and so is the graph
+  obtained from $A(H)$ by Operation~C (\lean{opA_isCandidate},
+  \lean{opC_opA_isCandidate}).
+\item \emph{The minimal counterexample}
+  (Propositions~\ref{prop:Mcandidate} and~\ref{prop:Mforbidding},
+  Corollary~\ref{cor:M}): $M$ is a bichromatic-forbidding 4-candidate that is
+  not generated (\lean{M_isCandidate}, \lean{M_bichromaticForbidding},
+  \lean{M_not_generated}).
+\item \emph{The annulus} (Lemma~\ref{lem:annulus},
+  Propositions~\ref{prop:K} and~\ref{prop:Mglue}): for an arbitrary graph $F$
+  with a marked 5-cycle, the graph obtained by gluing $\cA$ onto $F$ is
+  bichromatic-forbidding if and only if $F$ has no 4-coloring that is paired
+  on the marked cycle, and it is never generated
+  (\lean{opD_bichromaticForbidding_iff}, \lean{opD_not_generated}); the core
+  $K$ is a 5-candidate with no paired coloring, and $M$ is $\cA$ glued
+  onto~$K$ (\lean{Census.k_19_5711_spec}, \lean{K_pairedForbidding},
+  \lean{opD_K_iso_M}).
+\item \emph{Gluing} (Lemma~\ref{lem:gluing}), in both directions: for an
+  arbitrary graph $F$ with a marked 5-cycle, $\cA$ glued onto $F$ is a
+  4-candidate if and only if $F$ is a 5-candidate with induced outer cycle
+  and $\deg_F v_3\ge 4$ (\lean{opD_isCandidate},
+  \lean{isCandidate_of_opD_isCandidate}, \lean{opD_isCandidate_iff}).  Hence
+  $\cA$ glued onto any core is a bichromatic-forbidding 4-candidate that is
+  not generated (\lean{opD_of_core}): every core yields a counterexample
+  (Theorem~\ref{thm:structure}(i)).
+\item \emph{The fingerprint of the annulus}
+  (Theorem~\ref{thm:structure}(ii)): a marked graph is a 4-candidate with
+  external degrees $5,4,4,4$ if and only if it is isomorphic to $\cA$ glued
+  onto a 5-candidate with induced outer cycle and $\deg v_3\ge 4$
+  (\lean{candidate_signature_iff}), and it is a bichromatic-forbidding
+  4-candidate with these external degrees if and only if it is isomorphic to
+  $\cA$ glued onto a core (\lean{signature_iff_core}).  The condition on the
+  degrees cannot be dropped: the graphs $G_k$ with $k\ge 1$ of
+  Theorem~\ref{thm:family} are not isomorphic to $\cA$ glued onto any graph
+  (\lean{G_succ_not_iso_opD}).  Since \lean{IsCandidate} does not mention an
+  embedding, the formal proofs replace the fans of faces used in
+  Section~\ref{sec:annulus} by the links of vertices.  A corner of the marked
+  cycle is treated by showing that a set of neighbors closed under adjacency
+  in its link is the whole link; and in the converse of
+  Lemma~\ref{lem:gluing} the links of $F$ at $v_1,\ldots,v_5$ are shown to be
+  connected by a parity argument: in the link of $v_i$ in $F$ the two
+  neighbors of $v_i$ on $V$ are the only vertices of odd degree, so they lie
+  in the same component.
+\item \emph{A general gluing theorem} (\lean{glued_isCandidate}), from which
+  the preceding item and the statements on Operations A and C above are
+  derived.  A finite graph (the gadget) is glued onto a triangulated disk
+  with induced boundary cycle, each gadget vertex being joined to prescribed
+  boundary vertices; the result is a 4-candidate as soon as the gadget
+  satisfies nine conditions on its own edges and attachments (the Euler
+  count, the number of triangles on each new edge, the connectedness of the
+  new links, the degrees), and these are checked by evaluation for the
+  annulus, for the ring of Operation~A, and for that ring followed by
+  Operation~C.
+\item \emph{Operation B} (the parts of Lemma~28 of~\DLM{} used in
+  Proposition~\ref{prop:family}): if $H$ is a 4-candidate with induced outer
+  cycle then $B(H)$ is a 4-candidate, and if $H$ is bichromatic-forbidding
+  then so is $B(H)$ (\lean{opB_isCandidate},
+  \lean{opB_bichromaticForbidding}).
+\item \emph{Peeling} (Proposition~\ref{prop:peeling}), for arbitrary marked
+  graphs: if $H$ is not generated, then neither is $B(H)$
+  (\lean{opB_not_generated}).
+\item \emph{Theorem~\ref{thm:family}}
+  (\lean{infinitely_many_counterexamples}).
+\item \emph{Theorem~\ref{thm:structure}(iii)}: each of the 39 graphs of
+  Appendix~\ref{app:indices} is isomorphic to $\cA$ glued onto a
+  5-candidate with induced outer cycle and no paired coloring, namely the
+  graph obtained by deleting its outer cycle
+  (\lean{Census.structure_theorem}), and this 5-candidate is a core
+  (\lean{Census.structure_theorem_core}); and no graph obtained from the
+  diamond is isomorphic to $\cA$ glued onto any graph
+  (\lean{generated_not_iso_opD}).
+\item \emph{Theorem~\ref{thm:census}, graph by graph}: each of the 39 graphs
+  of Appendix~\ref{app:indices} is a bichromatic-forbidding 4-candidate that
+  is not generated (\lean{Census.counterexamples_spec}); and the diamond,
+  $G_{16}$, the two graphs $C(G_{16})$ and $B(G_{16})$ are
+  bichromatic-forbidding 4-candidates obtained from the diamond, the two
+  graphs $C(G_{16})$ being nonisomorphic (\lean{examples_generated},
+  \lean{G19a_not_iso_G19b}).  The latter statements also serve as a test of
+  the formal definitions of the three operations.
+\end{itemize}
+
+\paragraph{What is not formalised.}
+The completeness of the enumeration of~\DLM{} is neither formalised nor
+re-derived by the script (which checks the published lists graph by graph,
+see Section~\ref{sec:census}); thus the assertions of
+Theorem~\ref{thm:census} that there are no further bichromatic-forbidding
+4-candidates on at most 21 vertices, and hence that $M$ is the smallest
+counterexample, rest on~\DLM, and Theorem~\ref{thm:thin} relies in addition on
+Table~1 of~\DLM.  Also not
+formalised are the equivalence of \lean{IsCandidate} with the topological
+definition, discussed above; Proposition~\ref{prop:readings} (which is not
+needed for the formal statements, by the choice of \lean{Generated}); and
+the coloring parts of Lemmas~27 and~29 of~\DLM, that Operations A and C
+preserve the bichromatic-forbidding property (for Operation~B this is
+formalised, and it is verified for the five members of $\cG$ on at most 21
+vertices).
+\par\endgroup
+
+\section{Discussion}\label{sec:discussion}
+
+The failure of Conjecture~30 is neither sporadic nor confined to finitely
+many orders, but it is highly structured.  On at most 21 vertices, every
+counterexample arises in exactly one way: the annulus $\cA$ converts the
+bichromatic precoloring problem on a 4-cycle into the paired precoloring
+problem on a 5-cycle, and is glued onto a 5-candidate core that forbids the
+paired pattern (Theorem~\ref{thm:structure}).  The external signature
+$\{4,4,4,5\}$ that Lemma~\ref{lem:signature} flags is precisely the
+fingerprint of~$\cA$: at every order, a bichromatic-forbidding 4-candidate
+has this signature if and only if it is $\cA$ glued onto a core.  Once one
+seed exists, the operations of~\DLM{}
+themselves propagate the failure to infinitely many orders
+(Theorem~\ref{thm:family}), and the peeling argument shows the seed can never
+be reached.  On 16 to 28 vertices the generated family accounts for only 11
+of the $475\,380$ bichromatic-forbidding 4-candidates
+(Theorem~\ref{thm:thin}).
+
+Any corrected version of Conjecture~30 must therefore add at least one new
+operation or new seeds, and Lemma~\ref{lem:gluing} is the natural candidate
+for a missing \textbf{Operation D}: glue $\cA$ onto a core.  This is an
+exact analogue of the operations of~\DLM---it preserves the forbidden-precoloring property in both directions---but its
+inputs live one level up, among 5-candidates with a forbidden three-color
+boundary pattern.  (By Remark~\ref{rem:Fplus}, Operation D can also be viewed
+as Operation C applied to a new family of seeds.)  Two questions then present
+themselves.
+
+\begin{problem}\label{prob:cores}
+Develop the generation theory of cores (as defined before
+Theorem~\ref{thm:structure}).  The cores of the 39 counterexamples have 15, 16
+and 17 vertices, and, granted the completeness of the enumeration of~\DLM,
+the pentagonal core $K$ is the unique smallest core.  Is there a finite set
+of operations (in the spirit of Lemmas~27--29 of~\DLM, possibly including
+further annulus transfers between boundary lengths) generating all cores
+from~$K$?
+\end{problem}
+
+\begin{problem}\label{prob:D}
+With Operation D added, is it true that every bichromatic-forbidding
+4-candidate on at most 28 vertices---the full range of the enumeration
+in~\DLM---is obtained from the diamond and Operation-D outputs by Operations
+A--D?  Equivalently, do the $122,490,\ldots$ bichromatic-forbidding
+candidates on $22,23,\ldots$ vertices all arise from smaller forbidding
+4-candidates or from annulus gluings?
+\end{problem}
+
+We emphasize what this note does and does not affect.  Conjecture~30 is a
+side observation in~\DLM{} about the structure of the bichromatic-forbidding
+family; it is not used in the proofs of the main results of that paper, and
+nothing here casts doubt on Conjectures~1, 2 or~5 of~\DLM, on the enumeration
+itself (whose data for $n\le 21$ passes all the consistency checks described
+in Section~\ref{sec:census}), or on Theorems~6, 10, 11 and~38 there.  Indeed,
+the authors' enumeration data is precisely what makes the present analysis
+possible.
+
+\section*{Acknowledgements}
+
+The authors thank Zden\v{e}k Dvo\v{r}\'ak, Bernard Lidick\'y and Bojan Mohar
+for making their enumeration data and programs publicly available.  The
+annulus decomposition and the 21-vertex counterexample of
+Appendix~\ref{app:S} were found, and the computations in this note were
+cross-verified, with the assistance of GPT-5.6; all mathematical claims were
+additionally checked by the deterministic ancillary script
+\texttt{verify\_conjecture30.py}, and the proofs concerning the minimal
+counterexample $M$, the annulus $\cA$ and the core $K$ may be verified by
+hand.
+
+\begin{thebibliography}{1}
+\bibitem{DLM}
+Z.~Dvo\v{r}\'ak, B.~Lidick\'y, and B.~Mohar,
+\emph{On a conjecture concerning 4-coloring of graphs with one crossing},
+arXiv:2504.08327 (2025).  Data and programs at
+\url{https://lidicky.name/pub/mindeg5/}.
+\end{thebibliography}
+
+\appendix
+
+\section{Facial triangles of the minimal counterexample}\label{app:M}
+
+The 32 triangular faces of $M$ are:
+{\small\setlength{\arraycolsep}{3.5pt}
+\[
+\begin{array}{llllllll}
+\{0,1,14\} & \{0,3,17\} & \{0,14,18\} & \{0,17,18\} & \{1,2,15\} & \{1,14,15\} & \{2,3,16\} & \{2,15,16\}\\
+\{3,16,17\} & \{4,5,6\} & \{4,5,12\} & \{4,6,8\} & \{4,8,13\} & \{4,12,13\} & \{5,6,9\} & \{5,9,16\}\\
+\{5,12,16\} & \{6,7,8\} & \{6,7,9\} & \{7,8,10\} & \{7,9,11\} & \{7,10,11\} & \{8,10,13\} & \{9,11,16\}\\
+\{10,11,15\} & \{10,13,15\} & \{11,15,16\} & \{12,13,18\} & \{12,16,17\} & \{12,17,18\} & \{13,14,15\} & \{13,14,18\}
+\end{array}
+\]}%
+One verifies directly from the adjacency lists that these are the only
+triangles in~$M$.
+
+\section{Facial triangles of the pentagonal core}\label{app:K}
+
+The 23 triangular faces of $K$ are the 23 triangles of $M$ in
+Appendix~\ref{app:M} that avoid $\{0,1,2,3\}$, namely:
+\[
+\begin{array}{llllll}
+\{4,5,6\} & \{4,5,12\} & \{4,6,8\} & \{4,8,13\} & \{4,12,13\} & \{5,6,9\}\\
+\{5,9,16\} & \{5,12,16\} & \{6,7,8\} & \{6,7,9\} & \{7,8,10\} & \{7,9,11\}\\
+\{7,10,11\} & \{8,10,13\} & \{9,11,16\} & \{10,11,15\} & \{10,13,15\} & \{11,15,16\}\\
+\{12,13,18\} & \{12,16,17\} & \{12,17,18\} & \{13,14,15\} & \{13,14,18\} &
+\end{array}
+\]
+
+\section{A 21-vertex counterexample}\label{app:S}
+
+Let $S$ be the plane graph on $\{0,\ldots,20\}$ with rotation system
+\[
+\begin{array}{r@{\;:\;}l@{\qquad\qquad}r@{\;:\;}l}
+0 & 3,\,6,\,9,\,1,\,2 & 11 & 12,\,1,\,10,\,4,\,13\\
+1 & 2,\,0,\,9,\,10,\,11,\,12 & 12 & 5,\,2,\,1,\,11,\,13\\
+2 & 3,\,0,\,1,\,12,\,5 & 13 & 12,\,11,\,4,\,16,\,17,\,18,\,5\\
+3 & 7,\,6,\,0,\,2,\,5 & 14 & 17,\,16,\,15,\,19,\,20\\
+4 & 13,\,11,\,10,\,8,\,7,\,15,\,16 & 15 & 14,\,16,\,4,\,7,\,19\\
+5 & 7,\,3,\,2,\,12,\,13,\,18,\,20,\,19 & 16 & 14,\,17,\,13,\,4,\,15\\
+6 & 7,\,8,\,9,\,0,\,3 & 17 & 18,\,13,\,16,\,14\\
+7 & 19,\,15,\,4,\,8,\,6,\,3,\,5 & 18 & 13,\,17,\,20,\,5\\
+8 & 4,\,10,\,9,\,6,\,7 & 19 & 15,\,7,\,5,\,20,\,14\\
+9 & 10,\,1,\,0,\,6,\,8 & 20 & 19,\,5,\,18,\,14\\
+10 & 4,\,11,\,1,\,9,\,8 & \multicolumn{2}{l}{}
+\end{array}
+\]
+with outer face bounded by the induced 4-cycle $17\,14\,20\,18$ (external
+degrees $4,5,4,4$).  The same verifications as in Section~\ref{sec:M} show
+that $S$ is a 4-candidate (21 vertices, $56=3\cdot 21-7$ edges, one
+quadrilateral and 36 triangular faces, all 36 triangles facial, internal
+degrees at least five); $S$ is isomorphic, by an isomorphism carrying outer
+face to outer face, to the candidate with enumeration index 74276 on 21
+vertices in~\DLM, and it was the graph through which the failure of
+Conjecture~30 was first noticed.
+
+To see that $S$ is bichromatic-forbidding, suppose
+$\varphi(17)=\varphi(20)=A$ and $\varphi(14)=\varphi(18)=B$.  Vertex 5 is
+adjacent to 18 and 20, so $\varphi(5)\in\{C,D\}$; swapping $C$ and $D$ if
+necessary, assume $\varphi(5)=C$.  Then successively
+$13\sim 17(A),18(B),5(C)\Rightarrow\varphi(13)=D$;
+$16\sim 17(A),14(B),13(D)\Rightarrow\varphi(16)=C$;
+$19\sim 20(A),14(B),5(C)\Rightarrow\varphi(19)=D$;
+$15\sim 14(B),16(C),19(D)\Rightarrow\varphi(15)=A$;
+$4\sim 15(A),16(C),13(D)\Rightarrow\varphi(4)=B$; and vertex 7, adjacent to
+$15(A)$, $4(B)$, $5(C)$ and $19(D)$, cannot be colored.  Since $S$ has 21
+vertices, $S\notin\cG$ already by Lemma~\ref{lem:orders}, and also by
+Lemma~\ref{lem:signature}; by Theorem~\ref{thm:structure} it too decomposes
+as $\cA$ glued onto a core, here on 17 vertices.
+
+\section{Enumeration indices of all counterexamples}\label{app:indices}
+
+Indices refer to 0-based positions in the per-order lists of
+\texttt{graphs\_by\_order\_21.pkl} from~\DLM.  The 39 counterexamples to
+Conjecture~30 on at most 21 vertices are:
+
+\begin{itemize}
+\item $n=19$ (one graph): 5711 (the graph $M$ of Section~\ref{sec:M}).
+\item $n=20$ (nine graphs): 10674, 10679, 18424, 18468, 18991, 19032, 19044,
+  19045, 19054.
+\item $n=21$ (all twenty-nine): 65976, 66028, 66080, 66754, 66764, 66765,
+  66777, 68157, 68203, 68248, 70063, 70255, 73386, 73387, 73426, 73547,
+  73572, 74235, 74242, 74264, 74276, 74285, 74324, 74332, 74333, 74336,
+  74337, 74573, 78373.
+\end{itemize}
+
+The four nontrivial generated graphs are: $G_{16}$ (the unique forbidding
+candidate on 16 vertices, index 12), indices 3577 and 3578 at $n=19$ (the two
+outputs of Operation C on $G_{16}$), and index 17594 at $n=20$ (the output of
+Operation B on $G_{16}$).
+
+\section{The ancillary script}\label{app:script}
+
+The script \texttt{verify\_conjecture30.py} uses only the Python~3 standard
+library and takes the path of \texttt{graphs\_by\_order\_21.pkl} as its
+argument; the file is read with a restricted unpickler, so that loading it
+cannot execute code.  It represents a canvas by its outer cycle and its set
+of triangular faces, implements Operations A, B, C, the annulus gluing and
+their exact inverses on arbitrary canvases, decides plane isomorphism (outer
+face to outer face, reflections allowed), and decides precoloring extension
+by exhaustive backtracking.  It checks, and reports one line for, each of the
+following: the statements of Propositions~\ref{prop:Mcandidate},
+\ref{prop:Mforbidding}, \ref{prop:K}, \ref{prop:Mglue},
+Remark~\ref{rem:Mcolorable} and Appendices~\ref{app:M}--\ref{app:S},
+including the printed forcing chains; Lemma~\ref{lem:annulus}, over all
+4-colorings of the annulus; the per-order counts of the enumeration, the
+validity of all $112\,031$ stored embeddings as 4-candidates, the numbers of
+bichromatic-forbidding ones, and the fact that mirror images are identified
+in the enumeration; the identification of the generated graphs
+and of the 39 counterexamples with the indices of
+Appendix~\ref{app:indices}; the decomposition of
+Theorem~\ref{thm:structure}(iii), and the decomposition in the proof of
+Theorem~\ref{thm:structure}(ii) for each of the $2\,469$ stored 4-candidates
+with external degrees $\{4,4,4,5\}$, bichromatic-forbidding or not; the
+members of $\cG$ with at most 28 vertices,
+their mirror symmetry, and the arithmetic of Table~\ref{tab:thin}; the backward and forward searches
+described after Corollary~\ref{cor:readings}; Remark~\ref{rem:Fplus} for $M$
+and $S$; and that $G_1,G_2,G_3$ are bichromatic-forbidding 4-candidates that
+are not loosely generated.  A complete run takes under a minute.
+
+\end{document}
